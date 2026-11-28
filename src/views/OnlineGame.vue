@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import Vinyl from '../components/Vinyl.vue'
 import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
+import FinalResults from '../components/FinalResults.vue'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
@@ -148,6 +149,11 @@ const lockLabel = computed(() =>
     ? t(s.value?.guessDuring ? 'online.waitSong' : 'online.guessAfterSong')
     : t(touched.value ? 'common.done' : 'common.dragToPick'),
 )
+/** sekunder kvar tills slutresultatet visas automatiskt (efter sista låten) */
+const finalLeft = computed(() => {
+  const at = room.value?.finalAt.value ?? 0
+  return at ? Math.max(0, Math.ceil((at - now.value) / 1000)) : 0
+})
 const locked = computed(() => room.value?.myGuess.value?.roundId === s.value?.roundId)
 const hearsAudio = computed(() => !!s.value && (s.value.audioAll || isHost))
 const revealRows = computed(() => {
@@ -181,7 +187,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="topbar">
     <button class="back" @click="exitGame()">{{ t('common.leave') }}</button>
-    <span v-if="s && s.round" class="muted small">{{ t('common.songOf', { n: s.round, total: s.total }) }}</span>
+    <span v-if="s && s.round && s.phase !== 'final'" class="muted small">{{ t('common.songOf', { n: s.round, total: s.total }) }}</span>
     <span v-else-if="room" class="muted small">{{ t('online.room', { code }) }}</span>
   </div>
 
@@ -311,15 +317,15 @@ onBeforeUnmount(() => {
       <h3>{{ t('common.standings') }}</h3>
       <Standings :players="s.players" :totals="s.totals" :me-id="me?.id" />
       <button v-if="isHost" id="next" class="btn" @click="s.round >= s.total ? room.hostFinal() : room.hostNext()">
-        {{ t(s.round >= s.total ? 'common.showFinal' : 'common.nextSong') }}
+        {{ s.round >= s.total ? (finalLeft ? t('common.showFinalIn', { n: finalLeft }) : t('common.showFinal')) : t('common.nextSong') }}
       </button>
+      <p v-else-if="finalLeft" class="center muted">{{ t('online.finalSoon', { n: finalLeft }) }}</p>
       <p v-else class="center muted">{{ t('online.waitingHost') }}</p>
     </template>
 
     <!-- SLUT -->
     <template v-else-if="s.phase === 'final'">
-      <h2>{{ t('common.finalResults') }}</h2>
-      <Standings :players="s.players" :totals="s.totals" :me-id="me?.id" final />
+      <FinalResults :players="s.players" :totals="s.totals" :me-id="me?.id" />
       <p class="muted small center">{{ t('online.finalNote') }}</p>
       <button v-if="isHost" class="btn" @click="room.hostAgain()">{{ t('online.again') }}</button>
       <button class="btn ghost" @click="exitGame()">{{ t('common.toStart') }}</button>

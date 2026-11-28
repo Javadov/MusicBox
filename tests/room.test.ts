@@ -333,4 +333,23 @@ describe('onlinerum', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
+
+  it('visar slutresultatet automatiskt 5 s efter sista låtens svar (värden kan trycka direkt)', async () => {
+    vi.useFakeTimers()
+    const host = useRoom('5050', 'Värd', true)
+    host.connect(); await tick(1)
+    const sara = useRoom('5050', 'Sara', false)
+    sara.connect(); await tick(1)
+    host.hostSettings({ total: 1, guessDuring: true, guessSeconds: 10, clipSeconds: 10 }); await tick(1)
+    host.hostStart(); await tick(4000)
+    host.guess(2000); sara.guess(1990); await tick(1000)
+    expect(sara.state.value?.phase).toBe('reveal')
+    expect(sara.finalAt.value - Date.now()).toBeGreaterThan(4000) // gästen ser nedräkningen
+    await tick(4000)
+    expect(sara.state.value?.phase).toBe('reveal')
+    await tick(1200)
+    expect(sara.state.value?.phase).toBe('final')
+    expect(sara.finalAt.value).toBe(0)
+    vi.useRealTimers()
+  })
 })

@@ -37,6 +37,8 @@ export interface RoomState {
   list?: ListId
   /** ms tills klippet startar, räknat från när meddelandet skickades */
   startIn?: number
+  /** efter sista låten: ms tills slutresultatet visas automatiskt, räknat från när meddelandet skickades */
+  finalIn?: number
   clipUrl?: string
   reveal?: {
     a: string
@@ -77,6 +79,8 @@ interface HostSnapshot {
   members: [string, string][]
   /** värdens eget spelar-id i matchen */
   hostId: string
+  /** när slutresultatet visas automatiskt (Date.now()-tid) */
+  hostFinalAt?: number
 }
 
 export const CODE_LENGTH = 4
@@ -121,6 +125,8 @@ function playerId(code: string): string {
 const START_DELAY = 3000
 /** paus mellan att alla tryckt Klar! och avslöjandet */
 const ALL_IN_PAUSE = 600
+/** efter sista låtens svar visas slutresultatet automatiskt efter så här lång tid */
+export const AUTO_FINAL_MS = 5000
 
 /** Låtens speltid i sekunder (äldre rum utan inställningen spelar 10 s). */
 export const clipLength = (s: { clipSeconds?: number }) => s.clipSeconds ?? CLIP_SECONDS
@@ -143,6 +149,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   const error = ref<AppError | null>(null)
   /** lokal Date.now()-tid då klippet startar */
   const startAt = ref(0)
+  /** lokal Date.now()-tid då slutresultatet visas automatiskt (0 = inte aktuellt) */
+  const finalAt = ref(0)
   const myGuess = ref<{ roundId: string; year: number } | null>(null)
   const channel = shallowRef<RealtimeChannel | null>(null)
 
@@ -160,6 +168,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   let drafts: Record<string, number> = {}
   let draftTimer: ReturnType<typeof setTimeout> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
+  let hostFinalAt = 0
 
   const onState = ref<((s: RoomState) => void) | null>(null)
   /** senaste året på hjulet (för att skicka om om värden startar om) */
@@ -171,6 +180,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     songIdx = snap.songIdx
     current = snap.current
     hostStartAt = snap.hostStartAt
+    hostFinalAt = snap.hostFinalAt ?? 0
     guesses = snap.guesses
     guessTimes = snap.guessTimes
     drafts = snap.drafts
@@ -188,6 +198,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     const data: HostSnapshot = {
       state: state.value, songs, songIdx, current, hostStartAt, guesses, guessTimes, drafts, members: [...members],
       hostId: me.id,
+      hostFinalAt,
     }
     storage.set(hostSnapshotKey(code), data)
   }
@@ -209,11 +220,16 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       clearTimeout(revealTimer)
       revealTimer = setTimeout(hostReveal, Math.max(0, closesAt - Date.now()))
     }
+    if (s.phase === 'reveal' && hostFinalAt) {
+      clearTimeout(revealTimer)
+      revealTimer = setTimeout(hostFinal, Math.max(0, hostFinalAt - Date.now()))
+    }
   }
 
   function apply(s: RoomState) {
     const newRound = s.phase === 'listen' && s.roundId !== state.value?.roundId
     state.value = s
+    finalAt.value = s.phase === 'reveal' && s.finalIn != null ? Date.now() + s.finalIn : 0
     if (newRound) {
       startAt.value = Date.now() + (s.startIn ?? 0)
       // redan gissat i den här låten (före en omladdning)? Då gäller den gissningen.
@@ -327,6 +343,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     if (!state.value) return
     const s = { ...state.value }
     if (s.phase === 'listen') s.startIn = hostStartAt - Date.now()
+    if (s.phase === 'reveal' && s.finalIn != null) s.finalIn = Math.max(0, hostFinalAt - Date.now())
     channel.value?.send({ type: 'broadcast', event: 'state', payload: s })
   }
 
@@ -496,17 +513,27 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       bonus[p.id] = speedBonus(g[p.id], current.y, speed)
       totals[p.id] = (totals[p.id] ?? 0) + pts[p.id]
     }
+    // sista låten: visa slutresultatet automatiskt efter en stund (värden kan trycka direkt)
+    const last = s.round >= s.total
+    hostFinalAt = last ? Date.now() + AUTO_FINAL_MS : 0
     send({
       ...s,
       phase: 'reveal',
       totals,
+      finalIn: last ? AUTO_FINAL_MS : undefined,
       reveal: { a: current.a, t: current.t, y: current.y, artwork: current.artwork, guesses: g, pts, bonus, auto },
     })
+    if (last) {
+      clearTimeout(revealTimer)
+      revealTimer = setTimeout(hostFinal, AUTO_FINAL_MS)
+    }
   }
 
   function hostFinal() {
     clearTimeout(revealTimer)
-    send({ ...base(), phase: 'final' })
+    hostFinalAt = 0
+    if (base().phase === 'final') return
+    send({ ...base(), phase: 'final', finalIn: undefined })
   }
 
   function hostAgain() {
@@ -522,6 +549,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     me,
     state,
     present,
+    finalAt,
     connected,
     reconnecting,
     resumed,

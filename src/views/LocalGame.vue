@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import Vinyl from '../components/Vinyl.vue'
 import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
+import FinalResults from '../components/FinalResults.vue'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { drawSongs, points, verdict, yearDiff } from '../lib/game'
 import { markPlayed, recentSongs } from '../lib/recent'
@@ -208,9 +209,8 @@ onBeforeUnmount(stopClip)
 
   <!-- SLUT -->
   <template v-else-if="phase === 'final'">
-    <h2>{{ t('common.finalResults') }}</h2>
     <p v-if="error" class="error">{{ t(error) }}</p>
-    <Standings :players="players" :totals="totals" final />
+    <FinalResults :players="players" :totals="totals" :me-id="players.length === 1 ? players[0].id : undefined" />
     <p class="muted small center">{{ t('local.finalNote', { n: round ? Math.round(Math.max(...Object.values(totals)) / round) : 0 }) }}</p>
     <div class="stack">
       <button class="btn" @click="start">{{ t('local.playAgain') }}</button>
