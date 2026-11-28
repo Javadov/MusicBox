@@ -210,7 +210,7 @@ onBeforeUnmount(stopClip)
   <!-- SLUT -->
   <template v-else-if="phase === 'final'">
     <p v-if="error" class="error">{{ t(error) }}</p>
-    <FinalResults :players="players" :totals="totals" :me-id="players.length === 1 ? players[0].id : undefined" />
+    <FinalResults :players="players" :totals="totals" :me-id="players.length === 1 ? players[0].id : undefined" sound />
     <p class="muted small center">{{ t('local.finalNote', { n: round ? Math.round(Math.max(...Object.values(totals)) / round) : 0 }) }}</p>
     <div class="stack">
       <button class="btn" @click="start">{{ t('local.playAgain') }}</button>

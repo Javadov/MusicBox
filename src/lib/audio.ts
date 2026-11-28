@@ -18,8 +18,70 @@ function player(): HTMLAudioElement {
   return el
 }
 
+// ---------- Effektljud (Web Audio) ----------
+// Ett delat AudioContext som låses upp i samma tryck som klippen (krävs av iOS).
+let ctx: AudioContext | null = null
+function audioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AC) return null
+  ctx ??= new AC()
+  return ctx
+}
+
+/**
+ * Kort fanfar (ca 2 s) som syntetiseras direkt – inga ljudfiler.
+ * Tre stigande stötar och ett avslutande ackord, med mjuk "mässings"-klang.
+ */
+export function playFanfare(volume = 0.5) {
+  const ac = audioCtx()
+  if (!ac) return
+  if (ac.state === 'suspended') ac.resume().catch(() => {})
+  const out = ac.createGain()
+  out.gain.value = volume
+  const filter = ac.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = 2600
+  filter.connect(out).connect(ac.destination)
+
+  const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12)
+  // [startsekund, längd, noter (MIDI)]
+  const notes: [number, number, number[]][] = [
+    [0, 0.14, [67]], // G4
+    [0.16, 0.14, [67]],
+    [0.32, 0.14, [67]],
+    [0.5, 0.42, [72, 76]], // C5 + E5
+    [0.95, 0.16, [74, 77]], // D5 + F5
+    [1.13, 1.0, [72, 76, 79, 84]], // C-dur-ackord, håll ut
+  ]
+  const t0 = ac.currentTime + 0.03
+  for (const [at, len, midis] of notes) {
+    for (const m of midis) {
+      for (const [type, detune, gain] of [['sawtooth', -6, 0.5], ['square', 7, 0.25]] as const) {
+        const osc = ac.createOscillator()
+        const g = ac.createGain()
+        osc.type = type
+        osc.frequency.value = hz(m)
+        osc.detune.value = detune
+        const start = t0 + at
+        const end = start + len
+        g.gain.setValueAtTime(0, start)
+        g.gain.linearRampToValueAtTime(gain / midis.length, start + 0.025) // snabb attack
+        g.gain.setValueAtTime(gain / midis.length, end - 0.06)
+        g.gain.exponentialRampToValueAtTime(0.0001, end + (len > 0.5 ? 0.6 : 0.05)) // sista ackordet klingar ut
+        osc.connect(g).connect(filter)
+        osc.start(start)
+        osc.stop(end + 0.7)
+      }
+    }
+  }
+}
+
 export async function unlockAudio(): Promise<void> {
   const p = player()
+  // Web Audio måste också startas i användarens tryck
+  const ac = audioCtx()
+  if (ac?.state === 'suspended') ac.resume().catch(() => {})
   try {
     p.src = SILENT
     // Safari kan låta play()-löftet hänga för evigt – vänta aldrig mer än 500 ms.

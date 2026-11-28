@@ -2,11 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { rank } from '../lib/game'
 import { t } from '../i18n'
+import { playFanfare } from '../lib/audio'
 
 const props = defineProps<{
   players: { id: string; name: string }[]
   totals: Record<string, number>
   meId?: string
+  /** spela fanfaren (online: bara på telefoner som har ljud på) */
+  sound?: boolean
 }>()
 
 const rows = computed(() => rank(props.players, props.totals))
@@ -100,14 +103,20 @@ function confetti() {
 }
 
 onMounted(() => {
-  if (reduced) return
+  if (reduced) {
+    if (props.sound) playFanfare()
+    return
+  }
   const top = rows.value.slice(0, 3)
   top.forEach((r, i) => {
     timers.push(
       setTimeout(() => {
         risen.value = risen.value.map((v, j) => (j === i ? true : v))
         countUp(r.id, props.totals[r.id] ?? 0)
-        if (i === 0) setTimeout(confetti, 450)
+        if (i === 0) {
+          setTimeout(confetti, 450)
+          if (props.sound) playFanfare()
+        }
       }, solo.value ? 200 : RISE_AT[i]),
     )
   })

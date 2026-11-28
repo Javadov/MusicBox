@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
 
     <!-- SLUT -->
     <template v-else-if="s.phase === 'final'">
-      <FinalResults :players="s.players" :totals="s.totals" :me-id="me?.id" />
+      <FinalResults :players="s.players" :totals="s.totals" :me-id="me?.id" :sound="hearsAudio" />
       <p class="muted small center">{{ t('online.finalNote') }}</p>
       <button v-if="isHost" class="btn" @click="room.hostAgain()">{{ t('online.again') }}</button>
       <button class="btn ghost" @click="exitGame()">{{ t('common.toStart') }}</button>
