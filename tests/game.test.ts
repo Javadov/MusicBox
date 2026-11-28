@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { points, rank, drawSongs, artistKey, songKey, accuracyPoints, speedBonus, speedFactor, verdict, yearDiff } from '../src/lib/game'
+import { points, rank, drawSongs, artistKey, songKey, tokensFor, decadeHint, accuracyPoints, speedBonus, speedFactor, verdict, yearDiff } from '../src/lib/game'
 import { pickBest } from '../src/lib/itunes'
 import { LISTS, MIN_YEAR, MAX_YEAR, loadSongs } from '../src/lib/songs'
 import { correctedYear, earliestYear } from '../src/lib/itunes'
@@ -68,6 +68,11 @@ describe('låtlistor', () => {
     const recent = new Set(songs.slice(0, songs.length - 100).map(songKey)) // allt utom 100 låtar spelat nyligen
     const m = drawSongs(songs, 10, Math.random, recent).slice(0, 10)
     expect(m.every((s) => !recent.has(songKey(s)))).toBe(true)
+  })
+  it('tokens och ledtråd', () => {
+    expect([10, 15, 25, 50, 100].map(tokensFor)).toEqual([2, 3, 5, 10, 20])
+    expect(decadeHint(1987)).toEqual({ from: 1980, to: 1989 })
+    expect(decadeHint(2000)).toEqual({ from: 2000, to: 2009 })
   })
   it('känner igen samma huvudartist', () => {
     expect(artistKey('Röya & Miri Yusif')).toBe(artistKey('Röya'))

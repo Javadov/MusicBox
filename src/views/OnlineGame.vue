@@ -40,6 +40,7 @@ const guessSeconds = ref(20)
 const guessDuring = ref(false)
 const clipSeconds = ref(CLIP_SECONDS)
 const list = ref<ListId>(DEFAULT_LIST)
+const tokensOn = ref(true)
 
 // I läget "direkt" måste gissningstiden räcka hela låten – justera det andra valet automatiskt
 function setClip(n: number) {
@@ -71,6 +72,7 @@ async function enter() {
     guessDuring.value = !!st.guessDuring
     clipSeconds.value = st.clipSeconds ?? CLIP_SECONDS
     list.value = st.list ?? DEFAULT_LIST
+    tokensOn.value = st.tokensOn ?? true
   }
   room.value = r
   r.onState.value = onState
@@ -125,8 +127,9 @@ const pushSettings = () =>
     guessDuring: guessDuring.value,
     clipSeconds: clipSeconds.value,
     list: list.value,
+    tokensOn: tokensOn.value,
   })
-watch([count, audioAll, guessSeconds, guessDuring, clipSeconds, list], pushSettings)
+watch([count, audioAll, guessSeconds, guessDuring, clipSeconds, list, tokensOn], pushSettings)
 watch(
   () => room.value?.connected.value,
   (c) => c && isHost && pushSettings(),
@@ -149,6 +152,14 @@ const lockLabel = computed(() =>
     ? t(s.value?.guessDuring ? 'online.waitSong' : 'online.guessAfterSong')
     : t(touched.value ? 'common.done' : 'common.dragToPick'),
 )
+// ---------- Tokens ----------
+const tokensActive = computed(() => !!s.value?.tokensOn && inGame.value)
+const myTokens = computed(() => (me.value ? (s.value?.tokens?.[me.value.id] ?? 0) : 0))
+const mine = computed(() => room.value?.mine.value)
+const hintNow = computed(() => (mine.value?.hint?.roundId === s.value?.roundId ? mine.value?.hint : null))
+const doubleNow = computed(() => !!s.value && mine.value?.double === s.value.roundId)
+const peekedNow = computed(() => (mine.value?.peeked.roundId === s.value?.roundId ? mine.value!.peeked.index : []))
+
 /** sekunder kvar tills slutresultatet visas automatiskt (efter sista låten) */
 const finalLeft = computed(() => {
   const at = room.value?.finalAt.value ?? 0
@@ -260,6 +271,12 @@ onBeforeUnmount(() => {
           <div class="row">
             <button v-for="n in [10, 20, 30]" :key="n" class="chip" :class="{ on: guessSeconds === n }" @click="setGuess(n)">{{ t('common.seconds', { n }) }}</button>
           </div>
+          <h3>{{ t('online.tokens') }}</h3>
+          <div class="row">
+            <button class="chip" :class="{ on: tokensOn }" @click="tokensOn = true">🪙 {{ t('online.on') }}</button>
+            <button class="chip" :class="{ on: !tokensOn }" @click="tokensOn = false">{{ t('online.off') }}</button>
+          </div>
+          <p class="muted small">{{ t('online.tokensHelp') }}</p>
         </section>
         <button id="start-online" class="btn" :disabled="room.present.value.length < 1" @click="room.hostStart()">{{ t('online.startGame') }}</button>
       </template>
@@ -288,10 +305,18 @@ onBeforeUnmount(() => {
         <p v-else class="muted">{{ t(hearsAudio ? 'online.listen' : 'online.listenSpeaker') }}</p>
       </div>
       <section v-if="inGame && !locked" class="card stack">
+        <div v-if="tokensActive" class="token-bar">
+          <span class="coins" :aria-label="t('online.tokens')">{{ t('tokens.left', { n: myTokens }) }}</span>
+          <button id="token-hint" class="chip" :disabled="!myTokens || !!hintNow" @click="room.useToken('hint')">{{ t('tokens.hint') }}</button>
+          <button id="token-double" class="chip" :class="{ on: doubleNow }" :disabled="!myTokens || doubleNow" @click="room.useToken('double')">{{ t('tokens.double') }}</button>
+        </div>
+        <p v-if="hintNow" class="token-note">{{ t('tokens.hintIs', { from: hintNow.from, to: hintNow.to }) }}</p>
+        <p v-if="doubleNow" class="token-note">{{ t('tokens.doubleOn') }}</p>
         <YearSlider v-model="year" @interact="touched = true" />
         <button id="lock" class="btn" :disabled="!canLock" @click="lock">{{ lockLabel }}</button>
       </section>
       <section v-else-if="inGame" class="card center stack">
+        <p v-if="doubleNow" class="token-note">{{ t('tokens.doubleOn') }}</p>
         <p>{{ t('online.youGuessed') }} <strong>{{ room.myGuess.value?.year }}</strong></p>
         <p class="muted small">{{ t('online.waitingOthers') }}</p>
       </section>
@@ -311,11 +336,25 @@ onBeforeUnmount(() => {
           <strong>{{ r.name }}</strong>
           <span class="muted">{{ r.g ?? t('online.noGuess') }}<small v-if="r.auto" :title="t('online.notDoneTitle')"> · {{ t('online.notDone') }}</small></span>
           <span class="tag" :class="{ gold: r.diff != null && r.diff <= 2 }">{{ t(verdict(r.diff)) }}</span>
-          <span class="pts">+{{ r.pts }}<small v-if="r.bonus" class="muted" :title="t('online.speedBonus')"> ⚡{{ r.bonus }}</small></span>
+          <span class="pts"><small v-if="s.reveal.doubled?.[r.id]" class="x2" :title="t('tokens.doubled')">✖️2 </small>+{{ r.pts }}<small v-if="r.bonus" class="muted" :title="t('online.speedBonus')"> ⚡{{ r.bonus }}</small></span>
         </li>
       </ul>
       <h3>{{ t('common.standings') }}</h3>
-      <Standings :players="s.players" :totals="s.totals" :me-id="me?.id" />
+      <template v-if="s.tokensOn">
+        <p class="muted small">
+          {{ myTokens ? t('tokens.peekHelp') : t('tokens.noneLeft') }}
+          <strong v-if="inGame" class="coins">{{ t('tokens.left', { n: myTokens }) }}</strong>
+        </p>
+      </template>
+      <Standings
+        :players="s.players" :totals="s.totals" :me-id="me?.id"
+        :hidden="!!s.tokensOn" :peeked="peekedNow" :can-peek="inGame && myTokens > 0"
+        @peek="room.useToken('peek', $event)"
+      />
+      <div v-if="s.tokensOn && mine?.lastPeek" class="card last-peek">
+        <span class="muted small">🔍 {{ t('tokens.lastPeek') }}</span>
+        <strong>{{ t('tokens.peekRow', { place: mine.lastPeek.place, name: mine.lastPeek.name, points: mine.lastPeek.total, round: mine.lastPeek.round }) }}</strong>
+      </div>
       <button v-if="isHost" id="next" class="btn" @click="s.round >= s.total ? room.hostFinal() : room.hostNext()">
         {{ s.round >= s.total ? (finalLeft ? t('common.showFinalIn', { n: finalLeft }) : t('common.showFinal')) : t('common.nextSong') }}
       </button>
@@ -334,6 +373,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.token-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.token-bar .chip { min-height: 38px; padding: 0 12px; font-size: 14px; }
+.coins { font: 800 16px Unbounded, sans-serif; color: var(--gold); margin-right: auto; }
+.token-note { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 210, 63, .12); color: var(--gold); font-weight: 700; text-align: center; }
+.x2 { color: var(--gold); font-weight: 800; }
+.last-peek { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 2px dashed rgba(255, 210, 63, .5); }
 .toast {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; z-index: 10; max-width: calc(100% - 32px);

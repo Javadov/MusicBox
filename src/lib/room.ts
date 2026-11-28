@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import { drawSongs, points, speedBonus, speedFactor } from './game'
+import { decadeHint, drawSongs, points, rank, speedBonus, speedFactor, tokensFor } from './game'
 import { markPlayed, recentSongs } from './recent'
 import { correctedYear, findClip } from './itunes'
 import { CLIP_SECONDS } from './audio'
@@ -52,9 +52,26 @@ export interface RoomState {
     bonus: Record<string, number>
     /** true = spelaren rörde hjulet men tryckte aldrig Klar!, året på hjulet räknades (utan bonus) */
     auto?: Record<string, boolean>
+    /** spelade med dubbla poäng (token) */
+    doubled?: Record<string, boolean>
   }
   totals: Record<string, number>
   players: Player[]
+  /** tokens på (1 per 5 låtar: ledtråd, dubbla poäng, kika på dold ställning) */
+  tokensOn?: boolean
+  /** tokens kvar per spelare */
+  tokens?: Record<string, number>
+}
+
+export type TokenKind = 'hint' | 'double' | 'peek'
+/** Svar från värden när en token använts – bara mottagaren visar det. */
+export interface TokenAck {
+  to: string
+  kind: TokenKind
+  roundId: string
+  /** ledtråd: decenniet; kika: platsen */
+  hint?: { from: number; to: number }
+  peek?: { index: number; place: number; name: string; total: number; round: number }
 }
 
 /** Fel som visas för spelaren – översätts i vyn med t(key, params). */
@@ -64,7 +81,10 @@ export interface AppError {
 }
 
 /** Det värden kan ställa in i lobbyn. */
-export type RoomSettings = Pick<RoomState, 'total' | 'audioAll' | 'guessSeconds' | 'guessDuring' | 'clipSeconds' | 'list'>
+export type RoomSettings = Pick<
+  RoomState,
+  'total' | 'audioAll' | 'guessSeconds' | 'guessDuring' | 'clipSeconds' | 'list' | 'tokensOn'
+>
 
 /** Allt värden behöver för att fortsätta en match efter att appen kraschat eller stängts. */
 interface HostSnapshot {
@@ -81,6 +101,9 @@ interface HostSnapshot {
   hostId: string
   /** när slutresultatet visas automatiskt (Date.now()-tid) */
   hostFinalAt?: number
+  /** tokens som använts i pågående låt */
+  hints?: Record<string, true>
+  doubles?: Record<string, true>
 }
 
 export const CODE_LENGTH = 4
@@ -152,6 +175,33 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   /** lokal Date.now()-tid då slutresultatet visas automatiskt (0 = inte aktuellt) */
   const finalAt = ref(0)
   const myGuess = ref<{ roundId: string; year: number } | null>(null)
+
+  // ---------- Mina tokens (det värden svarat) – sparas så det överlever omladdning ----------
+  const TOKEN_KEY = 'ag-tokens'
+  type MyTokens = {
+    hint: { roundId: string; from: number; to: number } | null
+    double: string | null // roundId
+    lastPeek: (NonNullable<TokenAck['peek']> & { roundId: string }) | null
+    peeked: { roundId: string; index: number[] }
+  }
+  const savedTokens = storage.get<MyTokens & { code: string }>(TOKEN_KEY)
+  const mine = ref<MyTokens>(
+    savedTokens?.code === code
+      ? savedTokens
+      : { hint: null, double: null, lastPeek: null, peeked: { roundId: '', index: [] } },
+  )
+  function onTokenAck(ack: TokenAck) {
+    const m = { ...mine.value }
+    if (ack.kind === 'hint' && ack.hint) m.hint = { roundId: ack.roundId, ...ack.hint }
+    if (ack.kind === 'double') m.double = ack.roundId
+    if (ack.kind === 'peek' && ack.peek) {
+      m.lastPeek = { ...ack.peek, roundId: ack.roundId }
+      const same = m.peeked.roundId === ack.roundId
+      m.peeked = { roundId: ack.roundId, index: [...(same ? m.peeked.index : []), ack.peek.index] }
+    }
+    mine.value = m
+    storage.set(TOKEN_KEY, { code, ...m })
+  }
   const channel = shallowRef<RealtimeChannel | null>(null)
 
   // värdens interna data
@@ -166,6 +216,9 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   let guessTimes: Record<string, number> = {}
   /** året som står på hjulet hos spelare som rört det men inte tryckt Klar! */
   let drafts: Record<string, number> = {}
+  /** spelare som använt ledtråd / dubbla poäng i pågående låt */
+  let hints: Record<string, true> = {}
+  let doubles: Record<string, true> = {}
   let draftTimer: ReturnType<typeof setTimeout> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
   let hostFinalAt = 0
@@ -184,6 +237,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     guesses = snap.guesses
     guessTimes = snap.guessTimes
     drafts = snap.drafts
+    hints = snap.hints ?? {}
+    doubles = snap.doubles ?? {}
     for (const [id, n] of snap.members) members.set(id, n)
     state.value = snap.state
     startAt.value = hostStartAt
@@ -196,7 +251,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   function persist() {
     if (!isHost || !state.value) return
     const data: HostSnapshot = {
-      state: state.value, songs, songIdx, current, hostStartAt, guesses, guessTimes, drafts, members: [...members],
+      state: state.value, songs, songIdx, current, hostStartAt, guesses, guessTimes, drafts, members: [...members], hints, doubles,
       hostId: me.id,
       hostFinalAt,
     }
@@ -277,6 +332,12 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     ch.on('broadcast', { event: 'bye' }, ({ payload }) => {
       // tryckte Lämna i lobbyn – ska inte räknas med när matchen startar
       if (isHost && state.value?.phase === 'lobby') members.delete(payload.id)
+    })
+    ch.on('broadcast', { event: 'token' }, ({ payload }) => {
+      if (isHost) hostToken(payload.id, payload.kind, payload.roundId, payload.index)
+    })
+    ch.on('broadcast', { event: 'tokenAck' }, ({ payload }) => {
+      if ((payload as TokenAck).to === me.id) onTokenAck(payload as TokenAck)
     })
     ch.on('broadcast', { event: 'resync' }, ({ payload }) => {
       // värden har startat om – skicka vår gissning (eller året på hjulet) igen
@@ -367,6 +428,14 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     else channel.value?.send({ type: 'broadcast', event: 'guess', payload: { id: me.id, roundId: s.roundId, year } })
   }
 
+  /** Använd en token: ledtråd/dubbla poäng under låten, kika (plats `index`) efter låten. */
+  function useToken(kind: TokenKind, index?: number) {
+    const s = state.value
+    if (!s?.tokensOn || (s.tokens?.[me.id] ?? 0) <= 0) return
+    if (isHost) return hostToken(me.id, kind, s.roundId, index)
+    channel.value?.send({ type: 'broadcast', event: 'token', payload: { id: me.id, kind, roundId: s.roundId, index } })
+  }
+
   /** Året som står på hjulet just nu (spelaren har rört det men inte tryckt Klar!). */
   function draft(year: number) {
     const s = state.value
@@ -395,6 +464,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
         guessDuring: false,
         clipSeconds: CLIP_SECONDS,
         list: DEFAULT_LIST,
+        tokensOn: true,
         totals: {},
         players: [],
       }
@@ -419,7 +489,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     for (const p of present.value) members.set(p.id, p.name)
     const players = [...members].map(([id, name]) => ({ id, name }))
     // visa "laddar" direkt medan låtlistan hämtas
-    send({ ...s, phase: 'loading', players, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0 })
+    const tokens = s.tokensOn ? Object.fromEntries(players.map((p) => [p.id, tokensFor(s.total)])) : {}
+    send({ ...s, phase: 'loading', players, tokens, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0 })
     try {
       songs = drawSongs(await loadSongs(s.list ?? DEFAULT_LIST), s.total, Math.random, recentSongs())
     } catch {
@@ -454,6 +525,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     guesses = {}
     guessTimes = {}
     drafts = {}
+    hints = {}
+    doubles = {}
     hostStartAt = Date.now() + START_DELAY
     const ns: RoomState = {
       ...base(),
@@ -488,6 +561,41 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     }
   }
 
+  /**
+   * En spelare använder en token. Värden kontrollerar att den finns och är tillåten just nu,
+   * drar av den och svarar bara den spelaren (ledtråd/kika).
+   */
+  function hostToken(id: string, kind: TokenKind, roundId: string, index?: number) {
+    const s = state.value
+    if (!s?.tokensOn || s.roundId !== roundId || !s.players.some((p) => p.id === id)) return
+    if ((s.tokens?.[id] ?? 0) <= 0) return
+    const ack: TokenAck = { to: id, kind, roundId }
+    if (kind === 'hint' || kind === 'double') {
+      // bara under låten och innan man tryckt Klar!, en gång per låt
+      if (s.phase !== 'listen' || !current || id in guesses) return
+      if (kind === 'hint') {
+        if (hints[id]) return
+        hints[id] = true
+        ack.hint = decadeHint(current.y)
+      } else {
+        if (doubles[id]) return
+        doubles[id] = true
+      }
+    } else {
+      // kika: efter en låt, på en plats i den dolda ställningen
+      if (s.phase !== 'reveal' || index == null) return
+      const row = rank(s.players, s.totals)[index]
+      if (!row) return
+      ack.peek = { index, place: row.place, name: row.name, total: row.total, round: s.round }
+    }
+    const next = { ...s, tokens: { ...s.tokens, [id]: (s.tokens?.[id] ?? 0) - 1 } }
+    apply(next)
+    persist()
+    sendSnapshot()
+    if (id === me.id) onTokenAck(ack)
+    else channel.value?.send({ type: 'broadcast', event: 'tokenAck', payload: ack })
+  }
+
   function hostDraft(id: string, roundId: string, year: number) {
     const s = state.value
     if (!s || s.phase !== 'listen' || s.roundId !== roundId || id in guesses) return
@@ -509,8 +617,9 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       auto[p.id] = !(p.id in guesses) && p.id in drafts
       g[p.id] = guesses[p.id] ?? drafts[p.id] ?? null
       const speed = p.id in guessTimes ? speedFactor(guessTimes[p.id], windowMs) : null
-      pts[p.id] = points(g[p.id], current.y, speed)
-      bonus[p.id] = speedBonus(g[p.id], current.y, speed)
+      const x = doubles[p.id] ? 2 : 1 // token: dubbla poäng
+      pts[p.id] = points(g[p.id], current.y, speed) * x
+      bonus[p.id] = speedBonus(g[p.id], current.y, speed) * x
       totals[p.id] = (totals[p.id] ?? 0) + pts[p.id]
     }
     // sista låten: visa slutresultatet automatiskt efter en stund (värden kan trycka direkt)
@@ -521,7 +630,10 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       phase: 'reveal',
       totals,
       finalIn: last ? AUTO_FINAL_MS : undefined,
-      reveal: { a: current.a, t: current.t, y: current.y, artwork: current.artwork, guesses: g, pts, bonus, auto },
+      reveal: {
+        a: current.a, t: current.t, y: current.y, artwork: current.artwork, guesses: g, pts, bonus, auto,
+        doubled: Object.fromEntries(Object.keys(doubles).map((id) => [id, true])),
+      },
     })
     if (last) {
       clearTimeout(revealTimer)
@@ -550,6 +662,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     state,
     present,
     finalAt,
+    mine,
+    useToken,
     connected,
     reconnecting,
     resumed,

@@ -45,6 +45,15 @@ export function shuffle<T>(arr: T[], rnd = Math.random): T[] {
   return a
 }
 
+/** Tokens per spelare: 1 per 5 låtar (10 låtar → 2, 25 → 5). */
+export const tokensFor = (songs: number) => Math.floor(songs / 5)
+
+/** Ledtråden: vilket decennium låten är från, t.ex. { from: 1980, to: 1989 }. */
+export const decadeHint = (year: number) => {
+  const from = Math.floor(year / 10) * 10
+  return { from, to: from + 9 }
+}
+
 /** Huvudartist, så att "Röya & Miri Yusif" och "Röya" räknas som samma artist. */
 export function artistKey(artist: string): string {
   return artist

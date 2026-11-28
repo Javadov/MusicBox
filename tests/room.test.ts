@@ -352,4 +352,76 @@ describe('onlinerum', () => {
     expect(sara.finalAt.value).toBe(0)
     vi.useRealTimers()
   })
+
+  describe('tokens', () => {
+    async function match(code: string, settings = {}) {
+      const host = useRoom(code, 'Värd', true)
+      host.connect(); await tick(1)
+      const sara = useRoom(code, 'Sara', false)
+      sara.connect(); await tick(1)
+      host.hostSettings({ total: 10, guessDuring: true, guessSeconds: 20, clipSeconds: 20, ...settings }); await tick(1)
+      host.hostStart(); await tick(4000)
+      return { host, sara }
+    }
+
+    it('1 token per 5 låtar, bara när tokens är på', async () => {
+      vi.useFakeTimers()
+      const a = await match('t001')
+      expect(a.sara.state.value?.tokens?.[a.sara.me.id]).toBe(2)
+      const b = await match('t002', { tokensOn: false })
+      expect(b.sara.state.value?.tokens?.[b.sara.me.id]).toBeUndefined()
+      b.sara.useToken('hint'); await tick(1)
+      expect(b.sara.mine.value.hint).toBeNull()
+      vi.useRealTimers()
+    })
+
+    it('ledtråd: rätt decennium, bara till den som köpte, kostar 1 token, en gång per låt', async () => {
+      vi.useFakeTimers()
+      const { host, sara } = await match('t003')
+      sara.useToken('hint'); await tick(1)
+      const hint = sara.mine.value.hint!
+      expect(hint.roundId).toBe(sara.state.value!.roundId)
+      expect(hint.to - hint.from).toBe(9)
+      expect(host.mine.value.hint).toBeNull() // andra ser den inte
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(1)
+      sara.useToken('hint'); await tick(1) // samma låt igen – nekas
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(1)
+      host.guess(2000); sara.guess(hint.from + 5); await tick(1000)
+      expect(Math.floor(host.state.value!.reveal!.y / 10) * 10).toBe(hint.from) // ledtråden stämde
+      vi.useRealTimers()
+    })
+
+    it('dubbla poäng dubblar rundans poäng, men inte efter Klar!', async () => {
+      vi.useFakeTimers()
+      const { host, sara } = await match('t004')
+      sara.useToken('double'); await tick(1)
+      host.guess(1999); await tick(1)
+      host.useToken('double'); await tick(1) // värden har redan tryckt Klar! – nekas
+      expect(host.state.value?.tokens?.[host.me.id]).toBe(2)
+      sara.guess(1999); await tick(1000)
+      const r = host.state.value!.reveal!
+      expect(r.doubled?.[sara.me.id]).toBe(true)
+      expect(r.doubled?.[host.me.id]).toBeUndefined()
+      expect(r.pts[sara.me.id]).toBe(r.pts[host.me.id] * 2) // samma gissning, samma tid → dubbelt
+      vi.useRealTimers()
+    })
+
+    it('kika: visar platsen efter låten, kostar 1 token, går inte när tokens är slut', async () => {
+      vi.useFakeTimers()
+      const { host, sara } = await match('t005')
+      host.guess(2000); sara.guess(1990); await tick(1000)
+      expect(sara.state.value?.phase).toBe('reveal')
+      sara.useToken('peek', 0); await tick(1)
+      const peek = sara.mine.value.lastPeek!
+      expect(peek.place).toBe(1)
+      expect(['Värd', 'Sara']).toContain(peek.name)
+      expect(sara.mine.value.peeked.index).toEqual([0])
+      sara.useToken('peek', 1); await tick(1)
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(0)
+      sara.useToken('peek', 0); await tick(1) // inga kvar
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(0)
+      expect(sara.mine.value.peeked.index).toEqual([0, 1])
+      vi.useRealTimers()
+    })
+  })
 })
