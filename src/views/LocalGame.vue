@@ -5,6 +5,7 @@ import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { drawSongs, points, verdict, yearDiff } from '../lib/game'
+import { markPlayed, recentSongs } from '../lib/recent'
 import { correctedYear, findClip, type Clip } from '../lib/itunes'
 import ListSelect from '../components/ListSelect.vue'
 import { t, type MessageKey } from '../i18n'
@@ -57,7 +58,7 @@ async function start() {
   totals.value = Object.fromEntries(players.value.map((p) => [p.id, 0]))
   phase.value = 'loading'
   try {
-    songs = drawSongs(await loadSongs(list.value), count.value)
+    songs = drawSongs(await loadSongs(list.value), count.value, Math.random, recentSongs())
   } catch {
     error.value = 'err.list'
     return finish()
@@ -82,6 +83,7 @@ async function next() {
     return finish()
   }
   if (songs[songIdx]) findClip(songs[songIdx], getList(list.value).countries) // förladda nästa
+  markPlayed(song)
   current.value = { ...song, ...clip, y: correctedYear(song, clip) }
   guesses.value = {}
   turn.value = 0

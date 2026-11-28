@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
 import { drawSongs, points, speedBonus, speedFactor } from './game'
+import { markPlayed, recentSongs } from './recent'
 import { correctedYear, findClip } from './itunes'
 import { CLIP_SECONDS } from './audio'
 import type { MessageKey } from '../i18n'
@@ -403,7 +404,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     // visa "laddar" direkt medan låtlistan hämtas
     send({ ...s, phase: 'loading', players, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0 })
     try {
-      songs = drawSongs(await loadSongs(s.list ?? DEFAULT_LIST), s.total)
+      songs = drawSongs(await loadSongs(s.list ?? DEFAULT_LIST), s.total, Math.random, recentSongs())
     } catch {
       error.value = { key: 'err.list' }
       return hostFinal()
@@ -422,7 +423,10 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     while (!clip && songIdx < songs.length) {
       current = songs[songIdx++]
       clip = await findClip(current, countries)
-      if (clip) current = { ...current, y: correctedYear(current, clip), artwork: clip.artwork }
+      if (clip) {
+        markPlayed(current)
+        current = { ...current, y: correctedYear(current, clip), artwork: clip.artwork }
+      }
     }
     if (!clip || !current) {
       error.value = { key: 'err.clips' }

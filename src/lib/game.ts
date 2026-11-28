@@ -45,12 +45,98 @@ export function shuffle<T>(arr: T[], rnd = Math.random): T[] {
   return a
 }
 
+/** Huvudartist, så att "Röya & Miri Yusif" och "Röya" räknas som samma artist. */
+export function artistKey(artist: string): string {
+  return artist
+    .toLowerCase()
+    .split(/\s*(?:&|,|\/|\+| feat\.? | ft\.? | featuring | x | and | with | ve | və )\s*/)[0]
+    .replace(/^the /, '')
+    .trim()
+}
+
+/** Unik nyckel för en låt (för "nyligen spelade"). */
+export const songKey = (s: Song) => `${s.a}|${s.t}`.toLowerCase()
+
+const decade = (s: Song) => Math.floor(s.y / 10)
+
 /**
- * Blandar låtlistan. Extra låtar tas med som reserv om ett ljudklipp saknas
- * (vanligare i mindre listor, där fler låtar saknas i iTunes).
+ * Drar låtar till en match – blandat, men inte rakt av slumpmässigt:
+ * 1. Bred spridning över decennier: ett decennium lottas fram för varje låt, viktat med
+ *    roten ur hur många låtar det har. Små decennier kommer alltså med oftare än vid ren slump.
+ * 2. Olika artister: samma artist väljs inte igen så länge det finns andra kvar.
+ * 3. Nyligen spelade låtar (`recent`) väljs bara om det behövs.
+ * 4. Ordningen sprids ut: aldrig samma artist två låtar i rad, och helst minst 5 år mellan
+ *    två låtar i rad (samma decennium är tillåtet, så att ordningen inte går att förutse).
+ * Extra låtar tas med som reserv om ett ljudklipp saknas.
  */
-export function drawSongs(songs: Song[], count: number, rnd = Math.random): Song[] {
-  return shuffle(songs, rnd).slice(0, Math.min(songs.length, count * 2 + 15))
+export function drawSongs(
+  songs: Song[],
+  count: number,
+  rnd = Math.random,
+  recent: ReadonlySet<string> = new Set(),
+): Song[] {
+  const n = Math.min(songs.length, count * 2 + 15)
+  const shuffled = shuffle(songs, rnd)
+  const fresh = shuffled.filter((s) => !recent.has(songKey(s)))
+  const old = shuffled.filter((s) => recent.has(songKey(s)))
+
+  const artistUses = new Map<string, number>()
+  const uses = (s: Song) => artistUses.get(artistKey(s.a)) ?? 0
+  const picked: Song[] = []
+
+  // först bland låtar som inte spelats nyligen, sedan (bara om det behövs) bland resten
+  for (const pool of [fresh, old]) {
+    const buckets = new Map<number, Song[]>()
+    for (const song of pool) {
+      const d = decade(song)
+      if (!buckets.has(d)) buckets.set(d, [])
+      buckets.get(d)!.push(song)
+    }
+    while (picked.length < n) {
+      const open = [...buckets].filter(([, list]) => list.length)
+      if (!open.length) break
+      // lotta ett decennium, viktat med roten ur antalet låtar kvar
+      const weights = open.map(([, list]) => Math.sqrt(list.length))
+      let r = rnd() * weights.reduce((a, b) => a + b, 0)
+      let i = 0
+      while (i < open.length - 1 && (r -= weights[i]) > 0) i++
+      const list = open[i][1]
+      // en låt av en artist som använts minst hittills
+      const least = Math.min(...list.map(uses))
+      const [song] = list.splice(list.findIndex((s) => uses(s) === least), 1)
+      artistUses.set(artistKey(song.a), uses(song) + 1)
+      picked.push(song)
+    }
+  }
+  return spreadOut(picked, rnd)
+}
+
+/** Ordnar låtarna så att två i rad skiljer sig så mycket som möjligt. */
+function spreadOut(songs: Song[], rnd: () => number): Song[] {
+  const left = [...songs]
+  const out: Song[] = []
+  // sökordningen följer urvalet (färska först), med lite slump bland de närmaste
+  while (left.length) {
+    const prev = out[out.length - 1]
+    const rules: ((s: Song) => boolean)[] = prev
+      ? [
+          // samma decennium får förekomma (1981 → 1988), annars kan man räkna ut nästa
+          (s) => artistKey(s.a) !== artistKey(prev.a) && Math.abs(s.y - prev.y) >= 5,
+          (s) => artistKey(s.a) !== artistKey(prev.a),
+          () => true,
+        ]
+      : [() => true]
+    for (const ok of rules) {
+      const candidates = left.slice(0, 8).filter(ok)
+      const pool = candidates.length ? candidates : left.filter(ok)
+      if (!pool.length) continue
+      const pick = pool[Math.floor(rnd() * Math.min(pool.length, 3))]
+      left.splice(left.indexOf(pick), 1)
+      out.push(pick)
+      break
+    }
+  }
+  return out
 }
 
 export interface Ranked {

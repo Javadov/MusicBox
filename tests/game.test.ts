@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { points, rank, drawSongs, accuracyPoints, speedBonus, speedFactor, verdict, yearDiff } from '../src/lib/game'
+import { points, rank, drawSongs, artistKey, songKey, accuracyPoints, speedBonus, speedFactor, verdict, yearDiff } from '../src/lib/game'
 import { pickBest } from '../src/lib/itunes'
 import { LISTS, MIN_YEAR, MAX_YEAR, loadSongs } from '../src/lib/songs'
 import { correctedYear, earliestYear } from '../src/lib/itunes'
@@ -51,6 +51,28 @@ describe('låtlistor', () => {
     const [intl, en] = await Promise.all([loadSongs('international'), loadSongs('english')])
     expect(en.length).toBeLessThan(intl.length)
     expect(en.every((s) => !s.l)).toBe(true)
+  })
+  it('blandar brett: olika artister, inga låtar nära i tid i rad, nyligen spelade sist', async () => {
+    for (const id of ['international', 'svenska', 'turkce', 'azerbaycanca'] as const) {
+      const songs = await loadSongs(id)
+      for (let i = 0; i < 200; i++) {
+        const m = drawSongs(songs, 10).slice(0, 10)
+        for (let j = 1; j < m.length; j++) {
+          expect(artistKey(m[j].a), id).not.toBe(artistKey(m[j - 1].a))
+          expect(Math.abs(m[j].y - m[j - 1].y), id).toBeGreaterThanOrEqual(5)
+        }
+        if (id !== 'azerbaycanca') expect(new Set(m.map((s) => artistKey(s.a))).size, id).toBe(10)
+      }
+    }
+    const songs = await loadSongs('international')
+    const recent = new Set(songs.slice(0, songs.length - 100).map(songKey)) // allt utom 100 låtar spelat nyligen
+    const m = drawSongs(songs, 10, Math.random, recent).slice(0, 10)
+    expect(m.every((s) => !recent.has(songKey(s)))).toBe(true)
+  })
+  it('känner igen samma huvudartist', () => {
+    expect(artistKey('Röya & Miri Yusif')).toBe(artistKey('Röya'))
+    expect(artistKey('Aygün Kazımova & Rəsul Əfəndiyev')).toBe('aygün kazımova')
+    expect(artistKey('The Beatles')).toBe('beatles')
   })
   it('drar reservlåtar', async () => {
     const songs = await loadSongs('international')
