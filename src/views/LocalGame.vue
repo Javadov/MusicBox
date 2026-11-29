@@ -7,6 +7,7 @@ import FinalResults from '../components/FinalResults.vue'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { drawSongs, points, verdict, yearDiff } from '../lib/game'
 import { markPlayed, recentSongs } from '../lib/recent'
+import { track } from '../lib/analytics'
 import { correctedYear, findClip, type Clip } from '../lib/itunes'
 import ListSelect from '../components/ListSelect.vue'
 import { t, type MessageKey } from '../i18n'
@@ -54,6 +55,7 @@ const guesser = computed(() => players.value[turn.value])
 const allGuessed = computed(() => turn.value >= players.value.length)
 
 async function start() {
+  track('local_started', { players: players.value.length, total: count.value, list: list.value })
   await unlockAudio()
   players.value = players.value.map((p, i) => ({ ...p, name: p.name.trim() || t('local.playerN', { n: i + 1 }) }))
   totals.value = Object.fromEntries(players.value.map((p) => [p.id, 0]))
@@ -119,6 +121,7 @@ function reveal() {
 }
 
 function finish() {
+  if (phase.value !== 'final') track('local_finished', { players: players.value.length, rounds: round.value })
   stopClip()
   phase.value = 'final'
 }

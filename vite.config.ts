@@ -7,6 +7,8 @@ const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? `dev-${Dat
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  // Två sidor: spelet och den dolda adminpanelen (/admin.html)
+  build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } } },
   // VITE_* lokalt, NEXT_PUBLIC_* från Vercels Supabase-integration.
   // Bara publika prefix – SUPABASE_SECRET_KEY når aldrig webbläsaren.
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
@@ -45,7 +47,7 @@ export default defineConfig({
       },
       workbox: {
         // Ljudklipp och API-anrop ska aldrig cachas av service workern
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /^\/admin/],
       },
     }),
   ],

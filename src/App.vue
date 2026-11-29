@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
-import { detectLocale, t } from './i18n'
+import { detectLocale, locale, t } from './i18n'
+import { trackOpen } from './lib/analytics'
 import Home from './views/Home.vue'
 import LocalGame from './views/LocalGame.vue'
 import OnlineGame from './views/OnlineGame.vue'
@@ -10,7 +11,7 @@ import type { Session } from './lib/session'
 type View = 'home' | 'local' | 'host' | 'join'
 
 // Språk utifrån landet besökaren är i (om spelaren inte själv valt språk)
-detectLocale()
+detectLocale().finally(() => trackOpen(locale.value))
 const view = ref<View>('home')
 /** pågående spel att gå tillbaka till (från kortet på startsidan) */
 const resume = ref<Session | null>(null)

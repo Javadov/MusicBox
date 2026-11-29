@@ -65,8 +65,9 @@ export interface RoomState {
   v?: string
 }
 
-/** Den här telefonens appversion. */
-export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'test'
+import { APP_VERSION } from './version'
+import { track } from './analytics'
+export { APP_VERSION }
 
 export type TokenKind = 'hint' | 'double' | 'undo' | 'peek'
 /** sista sekunderna går det inte att ändra sin gissning */
@@ -200,6 +201,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       : { hint: null, double: null, lastPeek: null, peeked: { roundId: '', index: [] } },
   )
   function onTokenAck(ack: TokenAck) {
+    track('token', { kind: ack.kind }, code)
     const m = { ...mine.value }
     if (ack.kind === 'hint' && ack.hint) m.hint = { roundId: ack.roundId, ...ack.hint }
     if (ack.kind === 'double') m.double = ack.roundId
@@ -238,6 +240,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   let draftTimer: ReturnType<typeof setTimeout> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
   let hostFinalAt = 0
+  /** när matchen startade (för statistik över matchlängd) */
+  let gameStartedAt = 0
 
   const onState = ref<((s: RoomState) => void) | null>(null)
   /** senaste året på hjulet (för att skicka om om värden startar om) */
@@ -558,6 +562,11 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     const players = [...members].map(([id, name]) => ({ id, name }))
     // visa "laddar" direkt medan låtlistan hämtas
     const tokens = s.tokensOn ? Object.fromEntries(players.map((p) => [p.id, tokensFor(s.total)])) : {}
+    gameStartedAt = Date.now()
+    track('game_started', {
+      players: players.length, total: s.total, list: s.list, guessDuring: !!s.guessDuring,
+      clipSeconds: s.clipSeconds, tokensOn: !!s.tokensOn,
+    }, code)
     send({ ...s, phase: 'loading', players, tokens, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0 })
     try {
       songs = drawSongs(await loadSongs(s.list ?? DEFAULT_LIST), s.total, Math.random, recentSongs())
@@ -723,6 +732,11 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     clearTimeout(revealTimer)
     hostFinalAt = 0
     if (base().phase === 'final') return
+    const done = base()
+    track('game_finished', {
+      players: done.players.length, rounds: done.round, total: done.total, list: done.list,
+      durationSec: gameStartedAt ? Math.round((Date.now() - gameStartedAt) / 1000) : undefined,
+    }, code)
     send({ ...base(), phase: 'final', finalIn: undefined })
   }
 

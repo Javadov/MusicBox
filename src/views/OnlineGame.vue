@@ -9,6 +9,8 @@ import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
 import { forceUpdate } from '../lib/install'
+import { flush, track } from '../lib/analytics'
+import { locale } from '../i18n'
 import ListSelect from '../components/ListSelect.vue'
 import { listName, t } from '../i18n'
 import { DEFAULT_LIST, getList, type ListId } from '../lib/songs'
@@ -26,6 +28,12 @@ const code = ref(props.resume?.code ?? (isHost ? makeCode() : ''))
 
 /** Lämnar med flit (← Lämna / Till start) – glöm spelet så det inte erbjuds igen på startsidan. */
 function exitGame() {
+  const st = room.value?.state.value
+  // lämnade mitt i (eller i lobbyn) – för statistiken över de som slutar tidigt
+  if (st && st.phase !== 'final') {
+    track('left', { phase: st.phase, round: st.round, total: st.total, host: isHost }, code.value)
+    flush()
+  }
   clearSession()
   emit('exit')
 }
@@ -79,6 +87,7 @@ async function enter() {
   room.value = r
   r.onState.value = onState
   saveSession({ code: code.value.trim(), name: name.value.trim(), host: isHost })
+  track(props.resume ? 'resumed' : isHost ? 'room_created' : 'room_joined', { host: isHost }, code.value.trim())
   r.connect()
 }
 
@@ -113,7 +122,10 @@ async function startAudio() {
   if (!s.clipUrl) return
   blocked.value = false
   const ok = await playClip(s.clipUrl, r.startAt.value, undefined, clipLength(s))
-  if (!ok && Date.now() - r.startAt.value < clipLength(s) * 1000 - 500) blocked.value = true
+  if (!ok && Date.now() - r.startAt.value < clipLength(s) * 1000 - 500) {
+    blocked.value = true
+    track('audio_blocked', { round: s.round }, code.value)
+  }
 }
 
 // Skicka året på hjulet löpande, så det räknas om man glömmer trycka Klar!
@@ -201,7 +213,33 @@ function copyCode() {
   navigator.clipboard?.writeText(code.value).catch(() => {})
 }
 
+// ---------- Statistik (spelarna märker inget) ----------
+watch(
+  () => room.value?.error.value?.key,
+  (key) => {
+    if (!key) return
+    const joinErr = ['err.noRoom', 'err.noContact', 'err.connect', 'err.noSupabase'].includes(key)
+    track(joinErr && !room.value?.connected.value ? 'join_failed' : 'error', { key, host: isHost }, code.value)
+  },
+)
+watch(() => room.value?.reconnecting.value, (r) => r && track('reconnect', { host: isHost }, code.value))
+watch(outdated, (o) => o && track('outdated', { hostV: s.value?.v ?? '' }, code.value))
+// Värden rapporterar rummet till "Live nu" i adminpanelen: var 30:e sekund och vid varje fasbyte
+function heartbeat() {
+  const st = s.value
+  const r = room.value
+  if (!isHost || !st || !r) return
+  track('heartbeat', {
+    phase: st.phase, round: st.round, total: st.total, list: st.list ?? '', lang: locale.value,
+    players: st.phase === 'lobby' ? r.present.value.length : st.players.length, online: r.present.value.length,
+  }, code.value)
+  flush()
+}
+const beat = setInterval(heartbeat, 30_000)
+watch(() => s.value?.phase, heartbeat)
+
 onBeforeUnmount(() => {
+  clearInterval(beat)
   stopClip()
   room.value?.leave()
 })

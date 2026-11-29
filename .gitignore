@@ -8,3 +8,6 @@ dev-dist/
 *.log
 .vite/
 coverage/
+
+# iTunes-svar från scripts/resolve-songs.ts (kan återskapas)
+scripts/.itunes-cache.json

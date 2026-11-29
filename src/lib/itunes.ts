@@ -23,7 +23,7 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 
-interface ItunesResult {
+export interface ItunesResult {
   artistName: string
   trackName: string
   previewUrl?: string
@@ -133,6 +133,12 @@ async function search(term: string, country: string): Promise<SearchResponse> {
 export async function findClip(song: Song, countries: string[] = ['SE', 'US']): Promise<Clip | null> {
   const key = `${song.a}|${song.t}`
   if (cache.has(key)) return cache.get(key)!
+  // Förinläst (scripts/resolve-songs.ts): ingen sökning behövs
+  if (song.p) {
+    const clip: Clip = { previewUrl: song.p, artwork: song.art?.replace('100x100', '400x400'), year: song.ry }
+    cache.set(key, clip)
+    return clip
+  }
   const term = `${song.a} ${song.t}`
   let clip: Clip | null = null
   for (const country of countries) {

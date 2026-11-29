@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { t } from '../i18n'
+import { track } from '../lib/analytics'
 import { dismiss, installEvent, isInAppBrowser, isIOS, isStandalone, promptInstall, wasDismissed } from '../lib/install'
 
 const hidden = ref(isStandalone() || wasDismissed())
@@ -13,10 +14,15 @@ const mode = computed<'button' | 'ios' | 'inapp' | null>(() => {
   return null
 })
 
+// statistik: hur många som ser rutan och hur många som installerar
+watch(mode, (m) => m && track('install', { kind: `${m}_shown` }), { immediate: true })
 async function install() {
-  if (await promptInstall()) hidden.value = true
+  const ok = await promptInstall()
+  track('install', { kind: ok ? 'accepted' : 'declined' })
+  if (ok) hidden.value = true
 }
 function close() {
+  track('install', { kind: 'dismissed' })
   dismiss()
   hidden.value = true
 }

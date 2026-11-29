@@ -8,6 +8,19 @@ export interface Song {
   u?: boolean
   /** språk för icke-engelska låtar i international.json (sv, es, fr, …) */
   l?: string
+  // Förinlästa från iTunes av scripts/resolve-songs.ts – då behövs ingen sökning under spelet
+  /** ljudklippets adress */
+  p?: string
+  /** omslag (100x100) */
+  art?: string
+  /** iTunes tidigaste utgivningsår */
+  ry?: number
+  /** iTunes trackId */
+  id?: number
+  /** finns inte i iTunes – dras aldrig */
+  x?: boolean
+  /** ursprungligt (osäkert) år innan det rättades mot iTunes */
+  oy?: number
 }
 
 export const MIN_YEAR = 1960
@@ -54,5 +67,5 @@ async function loadList(id: ListId): Promise<Song[]> {
   if (id === 'english') return (await loadSongs('international')).filter((s) => !s.l)
   const load = files[`../songs/${id}.json`]
   if (!load) throw new Error(`Okänd låtlista: ${id}`)
-  return (await load()).filter((s) => s.y >= MIN_YEAR && s.y <= MAX_YEAR)
+  return (await load()).filter((s) => !s.x && s.y >= MIN_YEAR && s.y <= MAX_YEAR)
 }
