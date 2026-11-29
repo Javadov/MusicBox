@@ -32,6 +32,10 @@ create table if not exists public.live_rooms (
 alter table public.events enable row level security;
 alter table public.live_rooms enable row level security;
 revoke all on public.events, public.live_rooms from anon, authenticated;
+-- Nyare Supabase-projekt delar inte nya tabeller med API:et automatiskt – ge servern (secret key) rätt uttryckligen
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.events, public.live_rooms to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- All statistik för en period i ett anrop (används av /api/admin)
 create or replace function public.admin_stats(p_since timestamptz)
