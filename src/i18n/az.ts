@@ -136,6 +136,9 @@ const az: Messages = {
 
   'list.international': 'Beynəlxalq',
   'list.english': 'İngiliscə',
+  'list.soundtracks': 'Film və Serial',
+  'list.all': 'Hamısı',
+  'list.count': '{n} mahnı',
   'list.svenska': 'İsveçcə',
   'list.turkce': 'Türkcə',
   'list.azerbaycanca': 'Azərbaycanca',

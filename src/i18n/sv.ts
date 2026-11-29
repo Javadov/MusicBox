@@ -135,6 +135,9 @@ const sv = {
 
   'list.international': 'Internationell',
   'list.english': 'Engelska',
+  'list.soundtracks': 'Film & TV',
+  'list.all': 'Alla',
+  'list.count': '{n} låtar',
   'list.svenska': 'Svenska',
   'list.turkce': 'Turkiska',
   'list.azerbaycanca': 'Azerbajdzjanska',

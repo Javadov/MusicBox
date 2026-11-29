@@ -44,6 +44,8 @@ export interface RoomState {
     a: string
     t: string
     y: number
+    /** film/tv-serie (Film & TV-listan) */
+    f?: string
     artwork?: string
     guesses: Record<string, number | null>
     /** totala poäng för omgången (inkl. bonus) */
@@ -718,7 +720,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       totals,
       finalIn: last ? AUTO_FINAL_MS : undefined,
       reveal: {
-        a: current.a, t: current.t, y: current.y, artwork: current.artwork, guesses: g, pts, bonus, auto,
+        a: current.a, t: current.t, y: current.y, f: current.f, artwork: current.artwork, guesses: g, pts, bonus, auto,
         doubled: Object.fromEntries(Object.keys(doubles).map((id) => [id, true])),
       },
     })

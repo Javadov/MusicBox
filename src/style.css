@@ -107,6 +107,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600;
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .topbar .back { background: none; border: 0; color: var(--muted); font: 700 15px Manrope; min-height: 44px; padding: 0; cursor: pointer; }
 .big-year { font-family: Unbounded, sans-serif; font-size: clamp(56px, 20vw, 84px); line-height: 1; color: var(--gold); letter-spacing: -.02em; }
+.film { margin: 0; font-weight: 700; color: var(--gold); font-size: 15px; }
 .error { background: #5a1530; border-radius: 14px; padding: 12px 14px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

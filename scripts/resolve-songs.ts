@@ -61,7 +61,7 @@ async function search(term: string, country: string): Promise<ItunesResult[]> {
   }
 }
 
-const files: Exclude<ListId, 'english'>[] = ['international', 'svenska', 'turkce', 'azerbaycanca']
+const files: Exclude<ListId, 'english'>[] = ['international', 'soundtracks', 'svenska', 'turkce', 'azerbaycanca']
 const total = { songs: 0, found: 0, missing: 0, corrected: 0 }
 for (const id of files) {
   const file = path.join(ROOT, `src/songs/${id}.json`)
@@ -75,7 +75,7 @@ for (const id of files) {
       continue
     }
     // originalåret behålls i oy så att en ny körning kan göra om rättningen
-    const base: Song = { a: song.a, t: song.t, y: (song.oy as number) ?? song.y, u: song.u, l: song.l }
+    const base: Song = { a: song.a, t: song.t, y: (song.oy as number) ?? song.y, u: song.u, l: song.l, f: song.f }
     let best: ItunesResult | undefined
     let ry: number | undefined
     for (const c of countries) {

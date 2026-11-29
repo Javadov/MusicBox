@@ -53,7 +53,7 @@ describe('låtlistor', () => {
     expect(en.every((s) => !s.l)).toBe(true)
   })
   it('blandar brett: olika artister, inga låtar nära i tid i rad, nyligen spelade sist', async () => {
-    for (const id of ['international', 'svenska', 'turkce', 'azerbaycanca'] as const) {
+    for (const id of ['international', 'soundtracks', 'svenska', 'turkce', 'azerbaycanca'] as const) {
       const songs = await loadSongs(id)
       for (let i = 0; i < 200; i++) {
         const m = drawSongs(songs, 10).slice(0, 10)

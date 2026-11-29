@@ -135,6 +135,9 @@ const en: Messages = {
 
   'list.international': 'International',
   'list.english': 'English',
+  'list.soundtracks': 'Film & TV',
+  'list.all': 'All',
+  'list.count': '{n} songs',
   'list.svenska': 'Swedish',
   'list.turkce': 'Turkish',
   'list.azerbaycanca': 'Azerbaijani',

@@ -147,8 +147,6 @@ const short = (d: Record<string, unknown>) =>
   <main class="admin">
     <!-- Inloggning -->
     <form v-if="!token" class="login card stack" @submit.prevent="login">
-      <h1>Admin</h1>
-      <p class="muted small">Lösenordet är miljövariabeln <code>ADMIN_TOKEN</code> i Vercel.</p>
       <input v-model="input" type="password" placeholder="Lösenord" autocomplete="current-password" />
       <button class="btn" :disabled="!input.trim()">Logga in</button>
       <p v-if="error" class="error">{{ error }}</p>

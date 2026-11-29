@@ -392,6 +392,7 @@ onBeforeUnmount(() => {
         <div class="big-year">{{ s.reveal.y }}</div>
         <h3>{{ s.reveal.t }}</h3>
         <p class="muted">{{ s.reveal.a }}</p>
+        <p v-if="s.reveal.f" class="film">🎬 {{ s.reveal.f }}</p>
       </div>
       <ul class="list">
         <li v-for="r in revealRows" :key="r.id">

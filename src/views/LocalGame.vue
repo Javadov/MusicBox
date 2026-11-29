@@ -191,6 +191,7 @@ onBeforeUnmount(stopClip)
       <div class="big-year">{{ current.y }}</div>
       <h3>{{ current.t }}</h3>
       <p class="muted">{{ current.a }}</p>
+      <p v-if="current.f" class="film">🎬 {{ current.f }}</p>
     </div>
     <ul class="list">
       <li v-for="p in players" :key="p.id">

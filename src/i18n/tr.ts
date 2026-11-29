@@ -136,6 +136,9 @@ const tr: Messages = {
 
   'list.international': 'Uluslararası',
   'list.english': 'İngilizce',
+  'list.soundtracks': 'Film ve Dizi',
+  'list.all': 'Tümü',
+  'list.count': '{n} şarkı',
   'list.svenska': 'İsveççe',
   'list.turkce': 'Türkçe',
   'list.azerbaycanca': 'Azerbaycanca',
