@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import Vinyl from '../components/Vinyl.vue'
 import LangSelect from '../components/LangSelect.vue'
+import InstallPrompt from '../components/InstallPrompt.vue'
 import { supabase } from '../lib/room'
 import { unlockAudio } from '../lib/audio'
 import { clearSession, loadSession, type Session } from '../lib/session'
@@ -43,6 +44,7 @@ function forget() {
     </div>
   </section>
 
+  <InstallPrompt v-if="!active" />
   <Vinyl playing :progress="0.72" />
   <div class="spacer" />
   <div class="stack">

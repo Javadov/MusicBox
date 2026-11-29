@@ -353,6 +353,41 @@ describe('onlinerum', () => {
     vi.useRealTimers()
   })
 
+  it('den som var i lobbyn men saknas i matchen får tillbaka sin plats av sig själv', async () => {
+    vi.useFakeTimers()
+    const host = useRoom('c100', 'Värd', true)
+    host.connect(); await tick(1)
+    const sara = useRoom('c100', 'Sara', false)
+    sara.connect(); await tick(1)
+    expect(sara.state.value?.phase).toBe('lobby')
+    // värden tappar Saras närvaro helt (som om den aldrig kommit fram)
+    const hostCh = channels.find((c) => c.name === 'arsgissaren-c100' && c.key === host.me.id)!
+    delete hostCh.presence[sara.me.id]
+    hostCh.emit('presence', 'sync', {})
+    hostCh.emit('broadcast', 'bye', { payload: { id: sara.me.id } })
+    expect(host.present.value.map((p) => p.name)).toEqual(['Värd'])
+    // utan självläkning skulle Sara saknas här – kontrollera att det är just den som räddar henne
+    const claims: string[] = []
+    hostCh.handlers.push({ type: 'broadcast', event: 'claim', cb: ({ payload }: any) => claims.push(payload.id) })
+    host.hostStart(); await tick(1)
+    expect(claims).toContain(sara.me.id)
+    // Sara märker att hon saknas och ber om sin plats – utan att göra något själv
+    expect(sara.state.value?.players.map((p) => p.name).sort()).toEqual(['Sara', 'Värd'])
+    expect(sara.state.value?.tokens?.[sara.me.id]).toBe(2)
+    vi.useRealTimers()
+  })
+
+  it('en helt ny person kan fortfarande inte ta sig in i en pågående match', async () => {
+    vi.useFakeTimers()
+    const host = useRoom('c101', 'Värd', true)
+    host.connect(); await tick(1)
+    host.hostStart(); await tick(1)
+    const late = useRoom('c101', 'Ny', false)
+    late.connect(); await tick(5000)
+    expect(late.state.value?.players.map((p) => p.name)).toEqual(['Värd'])
+    vi.useRealTimers()
+  })
+
   describe('tokens', () => {
     async function match(code: string, settings = {}) {
       const host = useRoom(code, 'Värd', true)

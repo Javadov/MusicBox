@@ -12,3 +12,6 @@ interface ImportMetaEnv {
   readonly NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string
   readonly NEXT_PUBLIC_SUPABASE_ANON_KEY?: string
 }
+
+/** byggets version (se vite.config.ts) */
+declare const __APP_VERSION__: string

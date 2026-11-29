@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { rank } from '../lib/game'
 import { t } from '../i18n'
+import Lock from './icons/Lock.vue'
 
 const props = defineProps<{
   players: { id: string; name: string }[]
@@ -42,7 +43,7 @@ const visible = (i: number, id: string) => !props.hidden || id === props.meId ||
           :disabled="!canPeek"
           :aria-label="t('tokens.peekAria', { place: r.place })"
           @click="emit('peek', i)"
-        >🔒</button>
+        ><Lock /></button>
       </template>
     </li>
   </ol>
@@ -52,11 +53,11 @@ const visible = (i: number, id: string) => !props.hidden || id === props.meId ||
 li.me { box-shadow: inset 0 0 0 2px var(--mint); border-radius: 12px; }
 .dots { flex: 1; letter-spacing: .25em; color: var(--muted); filter: blur(.4px); }
 .lock {
-  margin-left: auto; width: 40px; height: 36px; border-radius: 999px; border: 0; cursor: pointer;
-  background: var(--gold); font-size: 16px; box-shadow: 0 3px 0 #c99a10;
+  margin-left: auto; width: 36px; height: 32px; border-radius: 999px; border: 0; cursor: pointer;
+  display: grid; place-items: center; background: var(--gold); color: #1b0f3b;
 }
-.lock:active { transform: translateY(2px); box-shadow: 0 1px 0 #c99a10; }
-.lock:disabled { background: var(--bg2); box-shadow: none; opacity: .6; cursor: default; }
+.lock:active { transform: scale(.94); }
+.lock:disabled { background: transparent; color: var(--muted); opacity: .5; cursor: default; }
 li:not(.secret) { animation: reveal .35s ease; }
 @keyframes reveal { from { opacity: .3; transform: scale(.98); } }
 </style>

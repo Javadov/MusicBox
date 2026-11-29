@@ -61,7 +61,12 @@ export interface RoomState {
   tokensOn?: boolean
   /** tokens kvar per spelare */
   tokens?: Record<string, number>
+  /** värdens appversion – gäster med en annan version uppmanas uppdatera */
+  v?: string
 }
+
+/** Den här telefonens appversion. */
+export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'test'
 
 export type TokenKind = 'hint' | 'double' | 'peek'
 /** Svar från värden när en token använts – bara mottagaren visar det. */
@@ -321,7 +326,10 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       }
     })
     ch.on('broadcast', { event: 'state' }, ({ payload }) => {
-      if (!isHost) apply(payload as RoomState)
+      if (!isHost) {
+        apply(payload as RoomState)
+        selfCheck()
+      }
     })
     ch.on('broadcast', { event: 'hello' }, () => {
       if (isHost) sendSnapshot()
@@ -332,6 +340,9 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     ch.on('broadcast', { event: 'bye' }, ({ payload }) => {
       // tryckte Lämna i lobbyn – ska inte räknas med när matchen startar
       if (isHost && state.value?.phase === 'lobby') members.delete(payload.id)
+    })
+    ch.on('broadcast', { event: 'claim' }, ({ payload }) => {
+      if (isHost) hostClaim(payload.id, payload.name)
     })
     ch.on('broadcast', { event: 'token' }, ({ payload }) => {
       if (isHost) hostToken(payload.id, payload.kind, payload.roundId, payload.index)
@@ -408,7 +419,51 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     channel.value?.send({ type: 'broadcast', event: 'state', payload: s })
   }
 
+  // ---------- Självläkning (gäst) ----------
+  /** var med i lobbyn inför den här matchen – har då rätt att vara med */
+  let sawLobby = false
+  let lastClaim = 0
+  let lobbyCheck: ReturnType<typeof setTimeout> | undefined
+  function selfCheck() {
+    const s = state.value
+    if (!s || isHost) return
+    const listed = s.players.some((p) => p.id === me.id)
+    if (s.phase === 'lobby') {
+      sawLobby = true
+      // syns vi inte i värdens lista? anmäl oss igen (närvaron kan ha tappats)
+      clearTimeout(lobbyCheck)
+      if (!listed)
+        lobbyCheck = setTimeout(() => {
+          if (state.value?.phase === 'lobby' && !state.value.players.some((p) => p.id === me.id))
+            channel.value?.track({ name: me.name, host: false })
+        }, 2500)
+      return
+    }
+    // matchen har startat utan oss trots att vi var i lobbyn – be om vår plats
+    if (!listed && sawLobby && s.phase !== 'final' && Date.now() - lastClaim > 3000) {
+      lastClaim = Date.now()
+      channel.value?.send({ type: 'broadcast', event: 'claim', payload: { id: me.id, name: me.name } })
+    }
+  }
+
+  /** Värden: någon som var i lobbyn saknas i matchen – släpp in (behåller ev. poäng). */
+  function hostClaim(id: string, name: string) {
+    const s = state.value
+    if (!s || s.phase === 'lobby' || s.phase === 'final' || s.players.some((p) => p.id === id)) return
+    members.set(id, name)
+    const next: RoomState = {
+      ...s,
+      players: [...s.players, { id, name }],
+      totals: { ...s.totals, [id]: s.totals[id] ?? 0 },
+      tokens: s.tokensOn ? { ...s.tokens, [id]: s.tokens?.[id] ?? tokensFor(s.total) } : s.tokens,
+    }
+    apply(next)
+    persist()
+    sendSnapshot()
+  }
+
   function leave() {
+    clearTimeout(lobbyCheck)
     channel.value?.send({ type: 'broadcast', event: 'bye', payload: { id: me.id } })
     clearTimeout(draftTimer)
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
@@ -467,6 +522,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
         tokensOn: true,
         totals: {},
         players: [],
+        v: APP_VERSION,
       }
     )
   }

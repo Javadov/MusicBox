@@ -4,9 +4,11 @@ import Vinyl from '../components/Vinyl.vue'
 import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
 import FinalResults from '../components/FinalResults.vue'
+import Coin from '../components/icons/Coin.vue'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
-import { CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
+import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
+import { forceUpdate } from '../lib/install'
 import ListSelect from '../components/ListSelect.vue'
 import { listName, t } from '../i18n'
 import { DEFAULT_LIST, getList, type ListId } from '../lib/songs'
@@ -152,6 +154,12 @@ const lockLabel = computed(() =>
     ? t(s.value?.guessDuring ? 'online.waitSong' : 'online.guessAfterSong')
     : t(touched.value ? 'common.done' : 'common.dragToPick'),
 )
+/** Gästen har en annan appversion än värden (lokala testbyggen räknas inte) */
+const outdated = computed(() => {
+  const v = s.value?.v
+  return !isHost && !!v && v !== APP_VERSION && !v.startsWith('dev') && !APP_VERSION.startsWith('dev')
+})
+
 // ---------- Tokens ----------
 const tokensActive = computed(() => !!s.value?.tokensOn && inGame.value)
 const myTokens = computed(() => (me.value ? (s.value?.tokens?.[me.value.id] ?? 0) : 0))
@@ -221,6 +229,11 @@ onBeforeUnmount(() => {
   <p v-else-if="room.error.value" class="error">{{ t(room.error.value.key, room.error.value.params) }}</p>
   <p v-else-if="!room.connected.value || !s" class="center muted">{{ t('online.connecting') }}</p>
 
+  <div v-if="outdated" class="outdated" role="alert">
+    <span>{{ t('update.mismatch') }}</span>
+    <button class="btn small" @click="forceUpdate">{{ t('update.button') }}</button>
+  </div>
+
   <Transition name="toast">
     <div v-if="room?.reconnecting.value && !room.error.value" class="toast" role="status">
       <span class="dot" aria-hidden="true" /> {{ t('online.reconnecting') }}
@@ -273,7 +286,7 @@ onBeforeUnmount(() => {
           </div>
           <h3>{{ t('online.tokens') }}</h3>
           <div class="row">
-            <button class="chip" :class="{ on: tokensOn }" @click="tokensOn = true">🪙 {{ t('online.on') }}</button>
+            <button class="chip" :class="{ on: tokensOn }" @click="tokensOn = true">{{ t('online.on') }}</button>
             <button class="chip" :class="{ on: !tokensOn }" @click="tokensOn = false">{{ t('online.off') }}</button>
           </div>
           <p class="muted small">{{ t('online.tokensHelp') }}</p>
@@ -306,17 +319,21 @@ onBeforeUnmount(() => {
       </div>
       <section v-if="inGame && !locked" class="card stack">
         <div v-if="tokensActive" class="token-bar">
-          <span class="coins" :aria-label="t('online.tokens')">{{ t('tokens.left', { n: myTokens }) }}</span>
-          <button id="token-hint" class="chip" :disabled="!myTokens || !!hintNow" @click="room.useToken('hint')">{{ t('tokens.hint') }}</button>
-          <button id="token-double" class="chip" :class="{ on: doubleNow }" :disabled="!myTokens || doubleNow" @click="room.useToken('double')">{{ t('tokens.double') }}</button>
+          <span class="coins" :aria-label="`${t('online.tokens')}: ${myTokens}`"><Coin /> {{ myTokens }}</span>
+          <button id="token-hint" class="tok" :class="{ used: !!hintNow }" :disabled="!myTokens || !!hintNow" @click="room.useToken('hint')">
+            <span class="ic" aria-hidden="true">?</span>{{ t('tokens.hint') }}
+          </button>
+          <button id="token-double" class="tok" :class="{ used: doubleNow }" :disabled="!myTokens || doubleNow" @click="room.useToken('double')">
+            <span class="ic" aria-hidden="true">2×</span>{{ t('tokens.double') }}
+          </button>
         </div>
-        <p v-if="hintNow" class="token-note">{{ t('tokens.hintIs', { from: hintNow.from, to: hintNow.to }) }}</p>
-        <p v-if="doubleNow" class="token-note">{{ t('tokens.doubleOn') }}</p>
+        <p v-if="hintNow" class="token-note"><span class="ic" aria-hidden="true">?</span>{{ t('tokens.hintIs', { from: hintNow.from, to: hintNow.to }) }}</p>
+        <p v-if="doubleNow" class="token-note"><span class="ic" aria-hidden="true">2×</span>{{ t('tokens.doubleOn') }}</p>
         <YearSlider v-model="year" @interact="touched = true" />
         <button id="lock" class="btn" :disabled="!canLock" @click="lock">{{ lockLabel }}</button>
       </section>
       <section v-else-if="inGame" class="card center stack">
-        <p v-if="doubleNow" class="token-note">{{ t('tokens.doubleOn') }}</p>
+        <p v-if="doubleNow" class="token-note"><span class="ic" aria-hidden="true">2×</span>{{ t('tokens.doubleOn') }}</p>
         <p>{{ t('online.youGuessed') }} <strong>{{ room.myGuess.value?.year }}</strong></p>
         <p class="muted small">{{ t('online.waitingOthers') }}</p>
       </section>
@@ -336,23 +353,21 @@ onBeforeUnmount(() => {
           <strong>{{ r.name }}</strong>
           <span class="muted">{{ r.g ?? t('online.noGuess') }}<small v-if="r.auto" :title="t('online.notDoneTitle')"> · {{ t('online.notDone') }}</small></span>
           <span class="tag" :class="{ gold: r.diff != null && r.diff <= 2 }">{{ t(verdict(r.diff)) }}</span>
-          <span class="pts"><small v-if="s.reveal.doubled?.[r.id]" class="x2" :title="t('tokens.doubled')">✖️2 </small>+{{ r.pts }}<small v-if="r.bonus" class="muted" :title="t('online.speedBonus')"> ⚡{{ r.bonus }}</small></span>
+          <span class="pts"><small v-if="s.reveal.doubled?.[r.id]" class="x2" :title="t('tokens.doubled')">2× </small>+{{ r.pts }}<small v-if="r.bonus" class="muted" :title="t('online.speedBonus')"> ⚡{{ r.bonus }}</small></span>
         </li>
       </ul>
       <h3>{{ t('common.standings') }}</h3>
-      <template v-if="s.tokensOn">
-        <p class="muted small">
-          {{ myTokens ? t('tokens.peekHelp') : t('tokens.noneLeft') }}
-          <strong v-if="inGame" class="coins">{{ t('tokens.left', { n: myTokens }) }}</strong>
-        </p>
-      </template>
+      <div v-if="s.tokensOn" class="standings-head">
+        <span class="muted small">{{ myTokens || !inGame ? t('tokens.peekHelp') : t('tokens.noneLeft') }}</span>
+        <span v-if="inGame" class="coins"><Coin /> {{ myTokens }}</span>
+      </div>
       <Standings
         :players="s.players" :totals="s.totals" :me-id="me?.id"
         :hidden="!!s.tokensOn" :peeked="peekedNow" :can-peek="inGame && myTokens > 0"
         @peek="room.useToken('peek', $event)"
       />
-      <div v-if="s.tokensOn && mine?.lastPeek" class="card last-peek">
-        <span class="muted small">🔍 {{ t('tokens.lastPeek') }}</span>
+      <div v-if="s.tokensOn && mine?.lastPeek" class="last-peek">
+        <span class="muted small">{{ t('tokens.lastPeek') }}</span>
         <strong>{{ t('tokens.peekRow', { place: mine.lastPeek.place, name: mine.lastPeek.name, points: mine.lastPeek.total, round: mine.lastPeek.round }) }}</strong>
       </div>
       <button v-if="isHost" id="next" class="btn" @click="s.round >= s.total ? room.hostFinal() : room.hostNext()">
@@ -373,12 +388,30 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.token-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.token-bar .chip { min-height: 38px; padding: 0 12px; font-size: 14px; }
-.coins { font: 800 16px Unbounded, sans-serif; color: var(--gold); margin-right: auto; }
-.token-note { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 210, 63, .12); color: var(--gold); font-weight: 700; text-align: center; }
+.outdated {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255, 79, 139, .15); border: 1.5px solid var(--pink); font-size: 14px;
+}
+.outdated .btn { flex: none; width: auto; min-height: 38px; }
+/* Tokens – enkelt och lugnt: ett mynt, två små knappar */
+.token-bar { display: flex; align-items: center; gap: 8px; }
+.coins { display: inline-flex; align-items: center; gap: 6px; font: 800 15px Manrope, sans-serif; color: var(--gold); margin-right: auto; }
+.tok {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 6px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: transparent; color: var(--ink); font: 700 14px Manrope, sans-serif; cursor: pointer;
+}
+.tok:active { background: var(--bg2); }
+.tok:disabled { opacity: .4; cursor: default; }
+.tok.used { opacity: 1; border-color: var(--gold); color: var(--gold); }
+.ic {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px;
+  background: var(--gold); color: #1b0f3b; font: 800 11px Manrope, sans-serif;
+}
+.token-note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--gold); font-weight: 700; font-size: 15px; }
 .x2 { color: var(--gold); font-weight: 800; }
-.last-peek { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 2px dashed rgba(255, 210, 63, .5); }
+.standings-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: -6px; }
+.standings-head .coins { margin-right: 0; flex: none; }
+.last-peek { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 210, 63, .08); }
 .toast {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; z-index: 10; max-width: calc(100% - 32px);

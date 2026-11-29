@@ -2,7 +2,11 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Appens version: commit på Vercel, annars byggtid. Värden och gästerna jämför den i rummet.
+const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? `dev-${Date.now().toString(36)}`
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // VITE_* lokalt, NEXT_PUBLIC_* från Vercels Supabase-integration.
   // Bara publika prefix – SUPABASE_SECRET_KEY når aldrig webbläsaren.
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
