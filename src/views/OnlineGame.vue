@@ -166,6 +166,10 @@ const myTokens = computed(() => (me.value ? (s.value?.tokens?.[me.value.id] ?? 0
 const mine = computed(() => room.value?.mine.value)
 const hintNow = computed(() => (mine.value?.hint?.roundId === s.value?.roundId ? mine.value?.hint : null))
 const doubleNow = computed(() => !!s.value && mine.value?.double === s.value.roundId)
+const undoNow = computed(() => !!s.value && mine.value?.undo === s.value.roundId)
+/** en token per låt: har jag redan använt en i den här låten? */
+const usedNow = computed(() => !!hintNow.value || doubleNow.value || undoNow.value)
+const canUndo = computed(() => tokensActive.value && myTokens.value > 0 && !usedNow.value && guessLeft.value > 1)
 const peekedNow = computed(() => (mine.value?.peeked.roundId === s.value?.roundId ? mine.value!.peeked.index : []))
 
 /** sekunder kvar tills slutresultatet visas automatiskt (efter sista låten) */
@@ -320,10 +324,10 @@ onBeforeUnmount(() => {
       <section v-if="inGame && !locked" class="card stack">
         <div v-if="tokensActive" class="token-bar">
           <span class="coins" :aria-label="`${t('online.tokens')}: ${myTokens}`"><Coin /> {{ myTokens }}</span>
-          <button id="token-hint" class="tok" :class="{ used: !!hintNow }" :disabled="!myTokens || !!hintNow" @click="room.useToken('hint')">
+          <button id="token-hint" class="tok" :class="{ used: !!hintNow }" :disabled="!myTokens || usedNow" @click="room.useToken('hint')">
             <span class="ic" aria-hidden="true">?</span>{{ t('tokens.hint') }}
           </button>
-          <button id="token-double" class="tok" :class="{ used: doubleNow }" :disabled="!myTokens || doubleNow" @click="room.useToken('double')">
+          <button id="token-double" class="tok" :class="{ used: doubleNow }" :disabled="!myTokens || usedNow" @click="room.useToken('double')">
             <span class="ic" aria-hidden="true">2×</span>{{ t('tokens.double') }}
           </button>
         </div>
@@ -336,6 +340,9 @@ onBeforeUnmount(() => {
         <p v-if="doubleNow" class="token-note"><span class="ic" aria-hidden="true">2×</span>{{ t('tokens.doubleOn') }}</p>
         <p>{{ t('online.youGuessed') }} <strong>{{ room.myGuess.value?.year }}</strong></p>
         <p class="muted small">{{ t('online.waitingOthers') }}</p>
+        <button v-if="canUndo" id="token-undo" class="tok undo" @click="room.useToken('undo')">
+          <span class="ic" aria-hidden="true">↺</span>{{ t('tokens.undo') }} · <Coin :size="14" /> 1
+        </button>
       </section>
       <p v-else class="center muted">{{ t('online.matchStarted') }}</p>
     </template>
@@ -403,6 +410,7 @@ onBeforeUnmount(() => {
 .tok:active { background: var(--bg2); }
 .tok:disabled { opacity: .4; cursor: default; }
 .tok.used { opacity: 1; border-color: var(--gold); color: var(--gold); }
+.tok.undo { align-self: center; gap: 6px; }
 .ic {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px;
   background: var(--gold); color: #1b0f3b; font: 800 11px Manrope, sans-serif;

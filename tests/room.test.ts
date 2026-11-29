@@ -441,6 +441,58 @@ describe('onlinerum', () => {
       vi.useRealTimers()
     })
 
+    it('bara en token per låt: ledtråd och dubbla poäng går inte i samma låt', async () => {
+      vi.useFakeTimers()
+      const { sara } = await match('t006', { total: 25 }) // 5 tokens
+      sara.useToken('hint'); await tick(1)
+      sara.useToken('double'); await tick(1) // nekas
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(4)
+      expect(sara.mine.value.double).toBeNull()
+      vi.useRealTimers()
+    })
+
+    it('ändra gissning: kostar 1 token, nya gissningen gäller, en gång per låt', async () => {
+      vi.useFakeTimers()
+      const { host, sara } = await match('t007', { total: 25 })
+      sara.guess(1970); await tick(1)
+      sara.useToken('undo'); await tick(1)
+      expect(sara.myGuess.value).toBeNull() // hjulet är öppet igen
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(4)
+      sara.guess(1995); await tick(1)
+      sara.useToken('undo'); await tick(1) // andra gången samma låt – nekas
+      expect(sara.myGuess.value?.year).toBe(1995)
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(4)
+      host.guess(2000); await tick(1000)
+      expect(host.state.value?.reveal?.guesses[sara.me.id]).toBe(1995)
+      vi.useRealTimers()
+    })
+
+    it('ändra gissning håller upp avslöjandet tills den nya gissningen kommit (eller tiden är slut)', async () => {
+      vi.useFakeTimers()
+      const { host, sara } = await match('t008', { total: 25 })
+      host.guess(2000); await tick(1)
+      sara.guess(1970); await tick(1)
+      sara.useToken('undo'); await tick(1) // inom pausen innan svaret visas
+      await tick(2000)
+      expect(host.state.value?.phase).toBe('listen') // väntar på Saras nya gissning
+      sara.guess(1988); await tick(1000)
+      expect(host.state.value?.phase).toBe('reveal')
+      expect(host.state.value?.reveal?.guesses[sara.me.id]).toBe(1988)
+      vi.useRealTimers()
+    })
+
+    it('ändra gissning går inte före Klar! eller sista sekunden', async () => {
+      vi.useFakeTimers()
+      const { sara } = await match('t009', { total: 25 })
+      sara.useToken('undo'); await tick(1) // har inte gissat
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(5)
+      await tick(18500) // låten startar 3 s efter Starta, 20 s gissningstid, 4 s gått i match() → ~0,5 s kvar
+      sara.guess(1990); await tick(1)
+      sara.useToken('undo'); await tick(1)
+      expect(sara.state.value?.tokens?.[sara.me.id]).toBe(5)
+      vi.useRealTimers()
+    })
+
     it('kika: visar platsen efter låten, kostar 1 token, går inte när tokens är slut', async () => {
       vi.useFakeTimers()
       const { host, sara } = await match('t005')

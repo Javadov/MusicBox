@@ -68,7 +68,9 @@ export interface RoomState {
 /** Den här telefonens appversion. */
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'test'
 
-export type TokenKind = 'hint' | 'double' | 'peek'
+export type TokenKind = 'hint' | 'double' | 'undo' | 'peek'
+/** sista sekunderna går det inte att ändra sin gissning */
+const UNDO_CUTOFF_MS = 1000
 /** Svar från värden när en token använts – bara mottagaren visar det. */
 export interface TokenAck {
   to: string
@@ -109,6 +111,7 @@ interface HostSnapshot {
   /** tokens som använts i pågående låt */
   hints?: Record<string, true>
   doubles?: Record<string, true>
+  undos?: Record<string, true>
 }
 
 export const CODE_LENGTH = 4
@@ -186,6 +189,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   type MyTokens = {
     hint: { roundId: string; from: number; to: number } | null
     double: string | null // roundId
+    undo?: string | null // roundId
     lastPeek: (NonNullable<TokenAck['peek']> & { roundId: string }) | null
     peeked: { roundId: string; index: number[] }
   }
@@ -199,6 +203,12 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     const m = { ...mine.value }
     if (ack.kind === 'hint' && ack.hint) m.hint = { roundId: ack.roundId, ...ack.hint }
     if (ack.kind === 'double') m.double = ack.roundId
+    if (ack.kind === 'undo') {
+      // gissningen är borta hos värden – lås upp hjulet igen (året står kvar)
+      m.undo = ack.roundId
+      if (myGuess.value?.roundId === ack.roundId) myGuess.value = null
+      storage.set(GUESS_KEY, null)
+    }
     if (ack.kind === 'peek' && ack.peek) {
       m.lastPeek = { ...ack.peek, roundId: ack.roundId }
       const same = m.peeked.roundId === ack.roundId
@@ -224,6 +234,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   /** spelare som använt ledtråd / dubbla poäng i pågående låt */
   let hints: Record<string, true> = {}
   let doubles: Record<string, true> = {}
+  let undos: Record<string, true> = {}
   let draftTimer: ReturnType<typeof setTimeout> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
   let hostFinalAt = 0
@@ -244,6 +255,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     drafts = snap.drafts
     hints = snap.hints ?? {}
     doubles = snap.doubles ?? {}
+    undos = snap.undos ?? {}
     for (const [id, n] of snap.members) members.set(id, n)
     state.value = snap.state
     startAt.value = hostStartAt
@@ -256,7 +268,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
   function persist() {
     if (!isHost || !state.value) return
     const data: HostSnapshot = {
-      state: state.value, songs, songIdx, current, hostStartAt, guesses, guessTimes, drafts, members: [...members], hints, doubles,
+      state: state.value, songs, songIdx, current, hostStartAt, guesses, guessTimes, drafts, members: [...members], hints, doubles, undos,
       hostId: me.id,
       hostFinalAt,
     }
@@ -583,6 +595,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     drafts = {}
     hints = {}
     doubles = {}
+    undos = {}
     hostStartAt = Date.now() + START_DELAY
     const ns: RoomState = {
       ...base(),
@@ -626,16 +639,25 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     if (!s?.tokensOn || s.roundId !== roundId || !s.players.some((p) => p.id === id)) return
     if ((s.tokens?.[id] ?? 0) <= 0) return
     const ack: TokenAck = { to: id, kind, roundId }
-    if (kind === 'hint' || kind === 'double') {
-      // bara under låten och innan man tryckt Klar!, en gång per låt
-      if (s.phase !== 'listen' || !current || id in guesses) return
-      if (kind === 'hint') {
-        if (hints[id]) return
-        hints[id] = true
-        ack.hint = decadeHint(current.y)
+    if (kind !== 'peek') {
+      // under låten: högst EN token per låt (ledtråd, dubbla poäng eller ändra gissning)
+      if (s.phase !== 'listen' || !current || hints[id] || doubles[id] || undos[id]) return
+      if (kind === 'undo') {
+        // bara efter Klar!, medan man väntar på de andra och det finns tid kvar
+        const closesAt = hostStartAt + guessWindow(s).closes * 1000
+        if (!(id in guesses) || Date.now() > closesAt - UNDO_CUTOFF_MS) return
+        delete guesses[id]
+        delete guessTimes[id]
+        undos[id] = true
+        // var alla klara stod avslöjandet på tur – vänta in den nya gissningen (eller tiden)
+        clearTimeout(revealTimer)
+        revealTimer = setTimeout(hostReveal, Math.max(0, closesAt - Date.now()))
       } else {
-        if (doubles[id]) return
-        doubles[id] = true
+        if (id in guesses) return // ledtråd/dubbla bara innan man tryckt Klar!
+        if (kind === 'hint') {
+          hints[id] = true
+          ack.hint = decadeHint(current.y)
+        } else doubles[id] = true
       }
     } else {
       // kika: efter en låt, på en plats i den dolda ställningen
