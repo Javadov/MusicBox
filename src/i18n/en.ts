@@ -257,5 +257,13 @@ const en: Messages = {
   'account.enterCode': 'Enter code',
   'online.playingAs': 'Playing as {name}',
   'online.change': 'Change',
+  'era.60': '60s · Vinyl',
+  'era.70': '70s · Cassette',
+  'era.80': '80s · TV shows',
+  'era.90': '90s · Movies',
+  'era.00': '00s · MP3',
+  'era.10': '10s · Smartphones',
+  'era.20': '20s · Streaming',
+  'era.aria': 'Travel in time: drag to pick a year',
 }
 export default en

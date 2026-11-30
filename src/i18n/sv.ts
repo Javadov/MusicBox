@@ -257,6 +257,14 @@ const sv = {
   'account.enterCode': 'Skriv in koden',
   'online.playingAs': 'Spelar som {name}',
   'online.change': 'Ändra',
+  'era.60': '60-tal · Vinyl',
+  'era.70': '70-tal · Kassett',
+  'era.80': '80-tal · Tv-serier',
+  'era.90': '90-tal · Film',
+  'era.00': '00-tal · Mp3',
+  'era.10': '10-tal · Mobil',
+  'era.20': '20-tal · Streaming',
+  'era.aria': 'Res i tiden: dra för att välja år',
 }
 
 export type MessageKey = keyof typeof sv

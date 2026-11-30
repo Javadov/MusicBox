@@ -258,5 +258,13 @@ const az: Messages = {
   'account.enterCode': 'Kodu yaz',
   'online.playingAs': '{name} kimi oynayırsan',
   'online.change': 'Dəyiş',
+  'era.60': '60-cı illər · Val',
+  'era.70': '70-ci illər · Kaset',
+  'era.80': '80-ci illər · Seriallar',
+  'era.90': '90-cı illər · Filmlər',
+  'era.00': '2000-ci illər · MP3',
+  'era.10': '2010-cu illər · Smartfon',
+  'era.20': '2020-ci illər · Strim',
+  'era.aria': 'Zamanda səyahət: il seçmək üçün sürüşdür',
 }
 export default az

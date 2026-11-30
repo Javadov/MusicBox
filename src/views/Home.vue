@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import Vinyl from '../components/Vinyl.vue'
+import PanoramaTimeline from '../components/PanoramaTimeline.vue'
 import Logo from '../components/Logo.vue'
 import LangSelect from '../components/LangSelect.vue'
 import InstallPrompt from '../components/InstallPrompt.vue'
@@ -11,6 +11,8 @@ import { t } from '../i18n'
 import { isGuest } from '../lib/auth'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile']; resume: [session: Session] }>()
 const online = !!supabase
+/** året i tidspanoramat på startsidan */
+const year = ref(1989)
 /** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
 const SHOW_LOCAL = false
 
@@ -48,7 +50,7 @@ function forget() {
   </section>
 
   <InstallPrompt v-if="!active" />
-  <Vinyl playing :progress="0.72" />
+  <PanoramaTimeline v-model="year" intro />
   <div class="spacer" />
   <div class="stack">
     <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->

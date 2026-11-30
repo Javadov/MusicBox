@@ -1,0 +1,26 @@
+{{ $l := or .Data.lang "en" }}<!doctype html>
+<html lang="{{ if eq $l "sv" }}sv{{ else if eq $l "tr" }}tr{{ else if eq $l "az" }}az{{ else }}en{{ end }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"></head>
+<body style="margin:0;padding:0;background:#15112B;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#15112B;">
+    <tr><td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#1F1A3D;border-radius:20px;">
+        <tr><td style="padding:32px 28px 8px;font-family:Arial,Helvetica,sans-serif;">
+          <img src="https://musicbox-one.vercel.app/icon-192.png" width="48" height="48" alt="Panoram" style="display:block;border-radius:11px;">
+          <h1 style="margin:22px 0 8px;font-size:22px;line-height:1.25;color:#F3F1FA;">{{ if eq $l "sv" }}Bekräfta din e-post{{ else if eq $l "tr" }}E-postanı onayla{{ else if eq $l "az" }}E-poçtunu təsdiqlə{{ else }}Confirm your email{{ end }}</h1>
+          <p style="margin:0;font-size:15px;line-height:1.5;color:#A9A3C4;">{{ if eq $l "sv" }}Skriv in koden i Panoram så sparas dina poäng och din historik på kontot.{{ else if eq $l "tr" }}Puanların ve geçmişin hesabına kaydedilsin diye kodu Panoram'a gir.{{ else if eq $l "az" }}Xallarının və tarixçənin hesabına saxlanılması üçün kodu Panoram-a yaz.{{ else }}Enter the code in Panoram to save your points and history to your account.{{ end }}</p>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 28px;">
+          <div style="font-family:'Courier New',Courier,monospace;font-size:36px;font-weight:bold;letter-spacing:8px;color:#15112B;background:#FFB547;border-radius:14px;padding:16px 10px;">{{ .Token }}</div>
+          <p style="margin:10px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#A9A3C4;">{{ if eq $l "sv" }}Koden gäller i en timme.{{ else if eq $l "tr" }}Kod bir saat geçerlidir.{{ else if eq $l "az" }}Kod bir saat etibarlıdır.{{ else }}The code is valid for one hour.{{ end }}</p>
+        </td></tr>
+        <tr><td style="padding:4px 28px 28px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#A9A3C4;">
+          {{ if eq $l "sv" }}Spelar du i webbläsaren? Du kan också{{ else if eq $l "tr" }}Tarayıcıda mı oynuyorsun? Ayrıca{{ else if eq $l "az" }}Brauzerdə oynayırsan? Həmçinin{{ else }}Playing in a browser? You can also{{ end }} <a href="{{ .ConfirmationURL }}" style="color:#FFB547;">{{ if eq $l "sv" }}logga in med den här länken{{ else if eq $l "tr" }}bu bağlantıyla giriş yapabilirsin{{ else if eq $l "az" }}bu linklə daxil ola bilərsən{{ else }}log in with this link{{ end }}</a>.
+          <br><br>{{ if eq $l "sv" }}Har du inte bett om det här mejlet kan du ignorera det.{{ else if eq $l "tr" }}Bu e-postayı sen istemediysen görmezden gelebilirsin.{{ else if eq $l "az" }}Bu məktubu sən istəməmisənsə, ona fikir vermə.{{ else }}If you didn't request this email, you can safely ignore it.{{ end }}
+        </td></tr>
+      </table>
+      <p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6F6890;">Panoram</p>
+    </td></tr>
+  </table>
+</body>
+</html>

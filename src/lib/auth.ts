@@ -4,6 +4,7 @@
 import { computed, reactive } from 'vue'
 import type { Provider, User } from '@supabase/supabase-js'
 import { supabase } from './room'
+import { locale } from '../i18n'
 
 export const auth = reactive({ ready: false, user: null as User | null })
 /** Gäst = inget konto eller ett anonymt konto */
@@ -93,12 +94,13 @@ export async function signInWithEmail(email: string) {
   if (!supabase) return
   const emailRedirectTo = redirectTo()
   if (auth.user?.is_anonymous) {
-    const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo })
+    // språket följer med så att mejlet skrivs på rätt språk (mallen läser .Data.lang)
+    const { error } = await supabase.auth.updateUser({ email, data: { lang: locale.value } }, { emailRedirectTo })
     if (!error) return setPending({ email, type: 'email_change' })
     if (!/already|exists|registered/i.test(error.message)) throw error
   }
   // Har redan ett konto med den e-posten → vanlig inloggning med kod
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, data: { lang: locale.value } } })
   if (error) throw error
   setPending({ email, type: 'email' })
 }

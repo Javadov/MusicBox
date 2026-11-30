@@ -258,5 +258,13 @@ const tr: Messages = {
   'account.enterCode': 'Kodu gir',
   'online.playingAs': '{name} olarak oynuyorsun',
   'online.change': 'Değiştir',
+  'era.60': '60\'lar · Plak',
+  'era.70': '70\'ler · Kaset',
+  'era.80': '80\'ler · Diziler',
+  'era.90': '90\'lar · Filmler',
+  'era.00': '2000\'ler · MP3',
+  'era.10': '2010\'lar · Akıllı telefon',
+  'era.20': '2020\'ler · Dijital yayın',
+  'era.aria': 'Zamanda yolculuk: yıl seçmek için kaydır',
 }
 export default tr
