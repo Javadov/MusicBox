@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { providers, signInWith, signInWithEmail } from '../lib/auth'
+import { cancelPending, pending, providers, signInWith, signInWithEmail, verifyCode } from '../lib/auth'
 import { t } from '../i18n'
 
 const emit = defineEmits<{ close: [] }>()
-const email = ref('')
-const sent = ref('')
+const email = ref(pending.value?.email ?? '')
+const code = ref('')
+const done = ref(false)
 const busy = ref(false)
 const error = ref(false)
 
@@ -26,12 +27,30 @@ async function mail() {
   error.value = false
   try {
     await signInWithEmail(e)
-    sent.value = e
   } catch {
     error.value = true
   } finally {
     busy.value = false
   }
+}
+async function verify() {
+  if (code.value.replace(/\D/g, '').length < 6) return
+  busy.value = true
+  error.value = false
+  try {
+    await verifyCode(code.value)
+    done.value = true
+    setTimeout(() => emit('close'), 900)
+  } catch {
+    error.value = true
+  } finally {
+    busy.value = false
+  }
+}
+function otherEmail() {
+  cancelPending()
+  code.value = ''
+  error.value = false
 }
 </script>
 
@@ -47,7 +66,18 @@ async function mail() {
         <li>📱 {{ t('account.benefit4') }}</li>
       </ul>
 
-      <p v-if="sent" class="sent">✉️ {{ t('account.checkMail', { email: sent }) }}</p>
+      <p v-if="done" class="sent">✓ {{ t('account.verified') }}</p>
+      <template v-else-if="pending.value">
+        <p class="sent">✉️ {{ t('account.checkMail', { email: pending.value.email }) }}</p>
+        <form class="stack mail" @submit.prevent="verify">
+          <input id="otp" v-model="code" class="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" :placeholder="t('account.codePlaceholder')" :aria-label="t('account.code')" />
+          <button class="btn" :disabled="busy || code.replace(/\D/g, '').length < 6">{{ t('account.verify') }}</button>
+        </form>
+        <div class="row links">
+          <button class="link" :disabled="busy" @click="mail">{{ t('account.resend') }}</button>
+          <button class="link" @click="otherEmail">{{ t('account.otherEmail') }}</button>
+        </div>
+      </template>
       <template v-else>
         <button v-for="p in providers" :key="p" class="btn provider" :class="p" :disabled="busy" @click="oauth(p)">
           <svg v-if="p === 'google'" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/></svg>
@@ -78,6 +108,9 @@ async function mail() {
 .provider.apple { background: #000; color: #fff; }
 .or { text-align: center; margin: 2px 0 -4px; }
 .mail { gap: 10px; }
+.otp { text-align: center; letter-spacing: .4em; font: 800 26px Unbounded, sans-serif !important; }
+.links { justify-content: space-between; }
+.link { background: none; border: 0; padding: 6px 0; color: var(--gold); font: 700 14px Inter, sans-serif; cursor: pointer; }
 input { min-height: 52px; }
 .sent { background: rgba(94, 242, 194, .12); border: 1.5px solid var(--mint); border-radius: 14px; padding: 12px 14px; }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } }

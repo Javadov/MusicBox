@@ -29,13 +29,6 @@ function forget() {
 </script>
 
 <template>
-  <div class="lang-row">
-    <button v-if="online" id="btn-profile" class="profile-btn" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
-      <span>{{ isGuest ? t('account.login') : t('account.profile') }}</span>
-    </button>
-    <LangSelect />
-  </div>
   <header class="stack center hero">
     <h1 class="brand"><Logo :size="46" /></h1>
     <p class="muted">{{ t('home.intro1') }}<br /></p>
@@ -60,20 +53,26 @@ function forget() {
   <div class="stack">
     <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
     <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-    <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="$emit('go', 'host')">{{ t('home.host') }}</button>
+    <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">{{ t('home.host') }}</button>
     <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
     <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
   </div>
+  <nav class="foot">
+    <button v-if="online" id="btn-profile" class="icon-btn" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+    </button>
+    <LangSelect compact />
+  </nav>
 </template>
 
 <style scoped>
-.lang-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.lang-row > :last-child { margin-left: auto; }
-.profile-btn {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 999px;
-  background: var(--bg2); border: 1.5px solid var(--line); color: var(--ink); font: 700 14px Inter, sans-serif; cursor: pointer;
+.foot { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: -4px; }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: transparent; border: 1.5px solid var(--line); color: var(--muted);
 }
-.profile-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; }
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.icon-btn.in { border-color: var(--gold); color: var(--gold); }
 .hero { padding-top: 4px; gap: 12px; align-items: center; }
 .brand { display: flex; justify-content: center; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }

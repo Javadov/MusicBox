@@ -173,8 +173,8 @@ const sv = {
   'account.apple': 'Fortsätt med Apple',
   'account.or': 'eller med e-post',
   'account.email': 'din@epost.se',
-  'account.sendLink': 'Skicka inloggningslänk',
-  'account.checkMail': 'Kolla din e-post! Tryck på länken vi skickade till {email}.',
+  'account.sendLink': 'Skicka kod',
+  'account.checkMail': 'Vi skickade en kod till {email}. Skriv in den här.',
   'account.later': 'Inte nu',
   'account.error': 'Det gick inte att logga in. Försök igen.',
   'account.finalPrompt': 'Du fick {n} poäng – spara dem?',
@@ -247,6 +247,16 @@ const sv = {
   'ach.streak10.d': '10 låtar i rad högst 2 år fel',
   'ach.exact50': 'Musiklexikon',
   'ach.exact50.d': '50 fullträffar totalt',
+  'account.code': 'Kod från mejlet',
+  'account.codePlaceholder': '123456',
+  'account.verify': 'Logga in',
+  'account.verified': 'Klart! Du är inloggad.',
+  'account.resend': 'Skicka igen',
+  'account.otherEmail': 'Annan e-post',
+  'account.pendingNote': 'Bekräfta din e-post – skriv in koden vi skickade till {email}.',
+  'account.enterCode': 'Skriv in koden',
+  'online.playingAs': 'Spelar som {name}',
+  'online.change': 'Ändra',
 }
 
 export type MessageKey = keyof typeof sv

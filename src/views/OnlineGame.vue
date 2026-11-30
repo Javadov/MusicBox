@@ -252,15 +252,21 @@ watch(
     if (done && st && r) reportMatch(st, r.me, isHost, code.value)
   },
 )
-// Inloggad på en ny enhet: fyll i namnet från profilen
+// Inloggad och namnet är känt → hoppa över "Ditt namn" (värden skapar rummet direkt)
+const editName = ref(false)
+const nameKnown = computed(() => !isGuest.value && !!name.value.trim() && !editName.value)
+const checkingName = ref(accountsOn && !props.resume)
 onMounted(async () => {
-  if (name.value || !accountsOn) return
-  await initAuth()
-  if (isGuest.value) return
-  try {
-    const m = await getMe()
-    if (!name.value && m.profile.name) name.value = m.profile.name
-  } catch { /* */ }
+  if (!accountsOn || props.resume) return
+  // vänta aldrig länge – utan nät eller konto visas formuläret som vanligt
+  const atMost = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<void>((r) => setTimeout(r, ms))])
+  await atMost(initAuth(), 3000)
+  if (!isGuest.value && !name.value) {
+    // inloggad på en ny enhet: namnet från profilen
+    await atMost(getMe().then((m) => { if (!name.value && m.profile.name) name.value = m.profile.name }).catch(() => {}), 3000)
+  }
+  checkingName.value = false
+  if (isHost && nameKnown.value && !room.value) enter()
 })
 
 onBeforeUnmount(() => {
@@ -280,11 +286,18 @@ onBeforeUnmount(() => {
   <!-- ANSLUT -->
   <template v-if="!room">
     <h2>{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
-    <form class="card stack" @submit.prevent="enter">
-      <label class="field">{{ t('online.yourName') }}
-        <input id="name" v-model="name" type="text" maxlength="16" autocomplete="nickname" :placeholder="t('online.namePlaceholder')" />
-      </label>
-      <AccountLine @profile="emit('profile')" />
+    <p v-if="isHost && checkingName" class="center muted">{{ t('online.connecting') }}</p>
+    <form v-else class="card stack" @submit.prevent="enter">
+      <div v-if="nameKnown" class="playing-as">
+        <span>{{ t('online.playingAs', { name: name.trim() }) }}</span>
+        <button type="button" class="link" @click="editName = true">{{ t('online.change') }}</button>
+      </div>
+      <template v-else>
+        <label class="field">{{ t('online.yourName') }}
+          <input id="name" v-model="name" type="text" maxlength="16" autocomplete="nickname" :placeholder="t('online.namePlaceholder')" />
+        </label>
+        <AccountLine @profile="emit('profile')" />
+      </template>
       <label v-if="!isHost" class="field">{{ t('online.roomCode') }}
         <input id="code" v-model="code" type="text" class="code" :maxlength="CODE_LENGTH" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="1234" @input="code = code.replace(/\D/g, '')" />
       </label>
@@ -466,6 +479,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.playing-as { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; }
+.playing-as .link { background: none; border: 0; color: var(--gold); font: 800 14px Inter, sans-serif; cursor: pointer; padding: 6px 0; }
 .save-card { border: 2px solid var(--gold); gap: 8px; }
 .outdated {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;

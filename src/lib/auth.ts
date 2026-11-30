@@ -28,6 +28,8 @@ export function initAuth(): Promise<void> {
     const sb = supabase!
     sb.auth.onAuthStateChange((_e, s) => {
       auth.user = s?.user ?? null
+      // e-posten bekräftad (t.ex. via länken) → ingen väntande kod längre
+      if (s?.user && !s.user.is_anonymous && pending.value && s.user.email === pending.value.email) setPending(null)
     })
     // Kom tillbaka från Google/Apple men kontot fanns redan → logga in på det befintliga kontot
     const back = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1))
@@ -71,20 +73,46 @@ export async function signInWith(provider: 'google' | 'apple') {
   if (error) throw error
 }
 
-/** E-post: en inloggningslänk, inget lösenord. Returnerar när mejlet är skickat. */
+// ---------- E-post med engångskod ----------
+// Mejlet innehåller en kod som skrivs in i appen. (En länk öppnas i Safari på iPhone, och Safari delar
+// inte inloggning med appen på hemskärmen – därför kod.) Länken i mejlet fungerar också i webbläsaren.
+type OtpType = 'email' | 'email_change'
+const PENDING_EMAIL = 'ag-pending-email'
+function readPending(): { email: string; type: OtpType } | null {
+  try { return JSON.parse(localStorage.getItem(PENDING_EMAIL) ?? 'null') } catch { return null }
+}
+/** E-post som väntar på koden (överlever att appen stängs) */
+export const pending = reactive({ value: readPending() })
+function setPending(v: { email: string; type: OtpType } | null) {
+  pending.value = v
+  try { v ? localStorage.setItem(PENDING_EMAIL, JSON.stringify(v)) : localStorage.removeItem(PENDING_EMAIL) } catch { /* */ }
+}
+
+/** Skickar ett mejl med en kod. Gäst → e-posten läggs till på samma konto (historiken följer med). */
 export async function signInWithEmail(email: string) {
   if (!supabase) return
   const emailRedirectTo = redirectTo()
   if (auth.user?.is_anonymous) {
-    // Gäst → e-posten läggs till på samma konto (bekräftas via länken i mejlet)
     const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo })
-    if (!error) return
+    if (!error) return setPending({ email, type: 'email_change' })
     if (!/already|exists|registered/i.test(error.message)) throw error
   }
-  // Har redan ett konto med den e-posten → vanlig inloggningslänk
+  // Har redan ett konto med den e-posten → vanlig inloggning med kod
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })
   if (error) throw error
+  setPending({ email, type: 'email' })
 }
+
+/** Koden från mejlet → inloggad */
+export async function verifyCode(code: string) {
+  if (!supabase || !pending.value) throw new Error('no_pending')
+  const { email, type } = pending.value
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: code.replace(/\D/g, ''), type })
+  if (error) throw error
+  setPending(null)
+  if (data.user) auth.user = data.user
+}
+export const cancelPending = () => setPending(null)
 
 export async function signOut() {
   if (!supabase) return

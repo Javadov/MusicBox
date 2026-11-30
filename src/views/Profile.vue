@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AuthSheet from '../components/AuthSheet.vue'
-import { accountsOn, auth, initAuth, isGuest, signOut } from '../lib/auth'
+import { accountsOn, auth, initAuth, isGuest, pending, signOut } from '../lib/auth'
 import { deleteAccount, follow, getBoard, getMe, setName, unfollow, type BoardRow, type Me } from '../lib/account'
 import { achievements, summarize } from '../lib/stats'
 import { getList } from '../lib/songs'
@@ -151,7 +151,11 @@ const stats = computed(() => {
       </div>
     </header>
 
-    <section v-if="isGuest" class="card stack guest">
+    <section v-if="isGuest && pending.value" class="card stack guest">
+      <p>✉️ {{ t('account.pendingNote', { email: pending.value.email }) }}</p>
+      <button class="btn" @click="login = true">{{ t('account.enterCode') }}</button>
+    </section>
+    <section v-else-if="isGuest" class="card stack guest">
       <p>{{ t('profile.guestNote') }}</p>
       <button class="btn" @click="login = true">{{ t('account.login') }}</button>
     </section>
