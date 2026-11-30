@@ -266,5 +266,7 @@ const az: Messages = {
   'era.10': '2010-cu illər · Smartfon',
   'era.20': '2020-ci illər · Strim',
   'era.aria': 'Zamanda səyahət: il seçmək üçün sürüşdür',
+  'home.tilt': 'Zamanda səyahət üçün telefonu əy',
+  'common.cancel': 'Ləğv et',
 }
 export default az

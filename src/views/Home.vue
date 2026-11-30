@@ -9,10 +9,29 @@ import { unlockAudio } from '../lib/audio'
 import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
 import { isGuest } from '../lib/auth'
+import { motionSupported, requestMotion, saveTilt, tiltSaved } from '../lib/motion'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile']; resume: [session: Session] }>()
 const online = !!supabase
 /** året i tidspanoramat på startsidan */
 const year = ref(1989)
+
+// ---------- Luta telefonen (rörelsesensorer) ----------
+const tilt = ref(false)
+async function toggleTilt() {
+  if (tilt.value) {
+    tilt.value = false
+    saveTilt(false)
+    return
+  }
+  tilt.value = await requestMotion() // iPhone frågar om tillåtelse (måste ske i trycket)
+  saveTilt(tilt.value)
+}
+// Var lutningen påslagen förra gången? iPhone vill ha ett tryck innan sensorerna får användas igen.
+const resumeTilt = motionSupported && tiltSaved()
+async function firstTouch() {
+  if (!resumeTilt || tilt.value) return
+  tilt.value = await requestMotion()
+}
 /** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
 const SHOW_LOCAL = false
 
@@ -32,7 +51,7 @@ function forget() {
 
 <template>
   <!-- Fast helskärm (som en app): inget att skrolla eller studsa, panoramat i mitten -->
-  <div class="home">
+  <div class="home" @pointerdown.once="firstTouch">
     <header class="hero">
       <h1 class="brand"><Logo :size="46" /></h1>
     </header>
@@ -52,7 +71,7 @@ function forget() {
     <InstallPrompt v-else />
 
     <div class="middle">
-      <PanoramaTimeline v-model="year" intro />
+      <PanoramaTimeline v-model="year" intro :tilt="tilt" />
       <p class="muted center hint">{{ t('home.intro1') }}</p>
     </div>
 
@@ -67,6 +86,9 @@ function forget() {
       <button v-if="online" id="btn-profile" class="icon-btn" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
       </button>
+      <button v-if="motionSupported" id="btn-tilt" class="icon-btn" :class="{ in: tilt }" :aria-pressed="tilt" :aria-label="t('home.tilt')" @click="toggleTilt">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2" transform="rotate(-18 12 12)" /><path d="M3.5 9.5a9 9 0 0 0 0 5 M20.5 9.5a9 9 0 0 1 0 5" /></svg>
+      </button>
       <LangSelect compact />
     </nav>
   </div>
@@ -74,7 +96,8 @@ function forget() {
 
 <style scoped>
 .home {
-  position: fixed; inset: 0; z-index: 1;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1;
+  height: 100vh; height: 100lvh; /* hela skärmen direkt vid start */
   display: flex; flex-direction: column; gap: 14px;
   width: 100%; max-width: 520px; margin: 0 auto;
   padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 10px);

@@ -5,6 +5,7 @@ import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
 import FinalResults from '../components/FinalResults.vue'
 import Coin from '../components/icons/Coin.vue'
+import Logo from '../components/Logo.vue'
 import AccountLine from '../components/AccountLine.vue'
 import AuthSheet from '../components/AuthSheet.vue'
 import { initAuth, isGuest, accountsOn } from '../lib/auth'
@@ -256,6 +257,17 @@ watch(
 // Aliaset kan ändras i lobbyn med pennan.
 const editName = ref(false)
 const nameKnown = computed(() => !isGuest.value && !!name.value.trim() && !editName.value)
+/** Ansluter (eller värden skapar rummet direkt) → visa laddningsvyn */
+const connectingView = computed(() =>
+  (!room.value && isHost && nameKnown.value) || (!!room.value && !room.value.error.value && (!room.value.connected.value || !s.value)),
+)
+const slow = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+watch(connectingView, (c) => {
+  clearTimeout(slowTimer)
+  slow.value = false
+  if (c) slowTimer = setTimeout(() => (slow.value = true), 6000)
+}, { immediate: true })
 onMounted(async () => {
   if (!accountsOn || props.resume) return
   if (isHost && nameKnown.value) return enter()
@@ -292,7 +304,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="topbar">
+  <!-- Ansluter: en lugn helskärm med animation (ingen topprad) – "Avbryt" dyker upp om det dröjer -->
+  <div v-if="connectingView" class="connecting" role="status">
+    <div class="pulse"><Logo :size="88" :wordmark="false" /></div>
+    <p class="muted">{{ t('online.connecting') }}</p>
+    <button v-if="slow" class="link cancel" @click="exitGame()">{{ t('common.cancel') }}</button>
+  </div>
+  <div v-else class="topbar">
     <button class="back" @click="exitGame()">{{ t('common.leave') }}</button>
     <span v-if="s && s.round && s.phase !== 'final'" class="muted small">{{ t('common.songOf', { n: s.round, total: s.total }) }}</span>
     <span v-else-if="room" class="muted small">{{ t('online.room', { code }) }}</span>
@@ -301,8 +319,7 @@ onBeforeUnmount(() => {
   <!-- ANSLUT -->
   <template v-if="!room">
     <h2>{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
-    <p v-if="isHost && nameKnown" class="center muted">{{ t('online.connecting') }}</p>
-    <form v-else class="card stack" @submit.prevent="enter">
+    <form v-if="!(isHost && nameKnown)" class="card stack" @submit.prevent="enter">
       <div v-if="nameKnown" class="playing-as">
         <span>{{ t('online.playingAs', { name: name.trim() }) }}</span>
         <button type="button" class="link" @click="editName = true">{{ t('online.change') }}</button>
@@ -323,7 +340,7 @@ onBeforeUnmount(() => {
   </template>
 
   <p v-else-if="room.error.value" class="error">{{ t(room.error.value.key, room.error.value.params) }}</p>
-  <p v-else-if="!room.connected.value || !s" class="center muted">{{ t('online.connecting') }}</p>
+  <template v-else-if="!room.connected.value || !s" />
 
   <div v-if="outdated" class="outdated" role="alert">
     <span>{{ t('update.mismatch') }}</span>
@@ -500,6 +517,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.connecting {
+  position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+}
+.connecting .pulse { animation: pulse 1.6s ease-in-out infinite; }
+.connecting .cancel { background: none; border: 0; color: var(--muted); font: 700 15px Inter, sans-serif; cursor: pointer; padding: 10px; }
+@keyframes pulse { 50% { transform: scale(1.08); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .connecting .pulse { animation: none; } }
 .rename { flex: 1; }
 .rename input { min-height: 38px; padding: 4px 10px; font-weight: 800; }
 .pen { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }

@@ -265,5 +265,7 @@ const en: Messages = {
   'era.10': '10s · Smartphones',
   'era.20': '20s · Streaming',
   'era.aria': 'Travel in time: drag to pick a year',
+  'home.tilt': 'Tilt your phone to travel through time',
+  'common.cancel': 'Cancel',
 }
 export default en

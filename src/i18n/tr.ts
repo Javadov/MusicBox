@@ -266,5 +266,7 @@ const tr: Messages = {
   'era.10': '2010\'lar · Akıllı telefon',
   'era.20': '2020\'ler · Dijital yayın',
   'era.aria': 'Zamanda yolculuk: yıl seçmek için kaydır',
+  'home.tilt': 'Zamanda yolculuk için telefonu eğ',
+  'common.cancel': 'İptal',
 }
 export default tr

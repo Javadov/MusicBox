@@ -265,6 +265,8 @@ const sv = {
   'era.10': '10-tal · Mobil',
   'era.20': '20-tal · Streaming',
   'era.aria': 'Res i tiden: dra för att välja år',
+  'home.tilt': 'Luta telefonen för att resa i tiden',
+  'common.cancel': 'Avbryt',
 }
 
 export type MessageKey = keyof typeof sv

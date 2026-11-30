@@ -10,8 +10,8 @@ import { MIN_YEAR, MAX_YEAR } from '../lib/songs'
  *
  * Användning:  <PanoramaTimeline v-model="year" />
  */
-const props = withDefaults(defineProps<{ modelValue?: number; min?: number; max?: number; intro?: boolean }>(), {
-  modelValue: 1989, min: MIN_YEAR, max: MAX_YEAR, intro: false,
+const props = withDefaults(defineProps<{ modelValue?: number; min?: number; max?: number; intro?: boolean; tilt?: boolean }>(), {
+  modelValue: 1989, min: MIN_YEAR, max: MAX_YEAR, intro: false, tilt: false,
 })
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 
@@ -154,13 +154,75 @@ onMounted(() => {
     setTimeout(() => goTo(target, 1400), 250)
   }
 })
-onBeforeUnmount(stopAnim)
+// ---------- Luta och skaka telefonen ----------
+// Luta åt vänster → mot 1960, åt höger → mot nutid. Ju mer lutning, desto fortare. Skaka → panoramat skakar.
+const shaking = ref(false)
+let gamma: number | null = null
+let neutral: number | null = null
+let tiltLoop = 0
+let lastShake = 0
+function onOrientation(e: DeviceOrientationEvent) {
+  if (e.gamma == null) return
+  gamma = e.gamma
+  if (neutral == null) neutral = e.gamma // hur man håller telefonen när lutningen slås på = rakt
+}
+function onMotion(e: DeviceMotionEvent) {
+  const a = e.acceleration ?? e.accelerationIncludingGravity
+  if (!a || a.x == null || a.y == null) return
+  const force = Math.hypot(a.x ?? 0, a.y ?? 0, e.acceleration ? (a.z ?? 0) : 0)
+  if (force > (e.acceleration ? 18 : 28) && performance.now() - lastShake > 900) {
+    lastShake = performance.now()
+    shaking.value = true
+    setTimeout(() => (shaking.value = false), 600)
+  }
+}
+function tiltStep() {
+  let last = performance.now()
+  const step = (now: number) => {
+    const dt = Math.min(48, now - last)
+    last = now
+    if (gamma != null && neutral != null && !dragging.value && !anim) {
+      const g = gamma - neutral
+      const DEAD = 6
+      if (Math.abs(g) > DEAD) {
+        // år per sekund: 0 vid 6°, ~12 vid 20°, max 22
+        const speed = Math.min(22, (Math.abs(g) - DEAD) * 0.85) * Math.sign(g)
+        pos.value = clamp(pos.value + (speed * dt) / 1000)
+      } else if (pos.value !== Math.round(pos.value)) {
+        // rakt igen → stanna mjukt på ett helt år
+        const target = Math.round(pos.value)
+        pos.value += (target - pos.value) * Math.min(1, dt / 90)
+        if (Math.abs(target - pos.value) < 0.01) pos.value = target
+      }
+    }
+    tiltLoop = requestAnimationFrame(step)
+  }
+  tiltLoop = requestAnimationFrame(step)
+}
+function startTilt() {
+  neutral = null
+  gamma = null
+  window.addEventListener('deviceorientation', onOrientation)
+  window.addEventListener('devicemotion', onMotion)
+  tiltStep()
+}
+function stopTilt() {
+  window.removeEventListener('deviceorientation', onOrientation)
+  window.removeEventListener('devicemotion', onMotion)
+  cancelAnimationFrame(tiltLoop)
+}
+watch(() => props.tilt, (on) => (on ? startTilt() : stopTilt()))
+onMounted(() => props.tilt && startTilt())
+onBeforeUnmount(() => {
+  stopAnim()
+  stopTilt()
+})
 </script>
 
 <template>
   <div
     class="panorama"
-    :class="{ dragging }"
+    :class="{ dragging, shaking }"
     role="slider"
     tabindex="0"
     :aria-label="tr('era.aria')"
@@ -219,6 +281,12 @@ onBeforeUnmount(stopAnim)
   mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
 }
 .panorama.dragging { cursor: grabbing; }
+.shaking .layer.front { animation: shake .6s ease-in-out; }
+.shaking .marker { animation: shake .6s ease-in-out; }
+@keyframes shake {
+  10%, 50%, 90% { translate: -9px 0; rotate: -2deg; }
+  30%, 70% { translate: 9px 0; rotate: 2deg; }
+}
 .panorama:focus-visible .marker { box-shadow: 0 0 0 4px rgba(255, 181, 71, .35); }
 .layer {
   position: absolute;
