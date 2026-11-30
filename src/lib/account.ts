@@ -1,6 +1,6 @@
 // Anrop till /api/match, /api/me och /api/leaderboard (servern kontrollerar kontot via token).
 import { accessToken } from './auth'
-import { rank } from './game'
+import { rank, rankTeams, teamOf } from './game'
 import type { PlayerStats, RoomState } from './room'
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -28,17 +28,21 @@ export interface HistoryRow {
   guessed: number
   sumDiff: number
   bestStreak: number
+  /** lagläge: lagets färg och placering */
+  team?: string | null
+  teamPlace?: number | null
 }
-export interface Friend { id: string; name: string | null; code: string | null; week: number }
+export interface Friend { id: string; name: string | null; code: string | null; week: number; avatar?: string | null }
 export interface Me {
-  profile: { name: string | null; code: string | null; registered: boolean; email: string | null }
+  profile: { name: string | null; code: string | null; registered: boolean; email: string | null; avatar?: string | null }
   history: HistoryRow[]
   friends: Friend[]
 }
-export interface BoardRow { user_id: string; name: string | null; points: number; games: number; best: number; me: boolean }
+export interface BoardRow { user_id: string; name: string | null; avatar?: string | null; points: number; games: number; best: number; me: boolean }
 
 export const getMe = () => call<Me>('/api/me')
 export const setName = (name: string) => call<{ name: string }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'name', name }) })
+export const setAvatar = (avatar: string) => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'avatar', avatar }) })
 export const follow = (code: string) => call<{ name: string | null }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'follow', code }) })
 export const unfollow = (id: string) => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'unfollow', id }) })
 export const deleteAccount = () => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'delete' }) })
@@ -52,11 +56,15 @@ export async function reportMatch(s: RoomState, me: { id: string; name: string }
   try { done = JSON.parse(localStorage.getItem(REPORTED) ?? '[]') } catch { /* */ }
   if (done.includes(s.matchId)) return
   const ranked = rank(s.players, s.totals)
+  const teamPlaces = new Map((s.teams?.length ? rankTeams(s.teams, s.totals) : []).map((tm) => [tm.id, tm.place]))
   const stat = (id: string): Partial<PlayerStats> => s.stats?.[id] ?? {}
   const body = {
     id: s.matchId, room, list: s.list, songs: s.round || s.total, pid: me.id, name: me.name, host,
     players: host
-      ? ranked.map((r) => ({ pid: r.id, name: r.name, total: r.total, place: r.place, ...stat(r.id) }))
+      ? ranked.map((r) => {
+          const team = teamOf(s.teams, r.id)?.id
+          return { pid: r.id, name: r.name, total: r.total, place: r.place, team, teamPlace: team ? teamPlaces.get(team) : undefined, ...stat(r.id) }
+        })
       : undefined,
   }
   try {

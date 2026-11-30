@@ -48,6 +48,11 @@ create table if not exists public.follows (
   primary key (user_id, friend_id)
 );
 
+-- Tillägg (avatarer och lagläge) – säkra att köra igen
+alter table public.profiles add column if not exists avatar text;
+alter table public.match_players add column if not exists team text;      -- lagets färg (lagläge)
+alter table public.match_players add column if not exists team_place int; -- lagets placering
+
 alter table public.profiles enable row level security;
 alter table public.matches enable row level security;
 alter table public.match_players enable row level security;
@@ -57,21 +62,22 @@ grant usage on schema public to service_role;
 grant select, insert, update, delete on public.profiles, public.matches, public.match_players, public.follows to service_role;
 
 -- Topplista: poäng sedan p_since. p_ids = bara de här kontona (vänner), annars alla registrerade.
+drop function if exists public.leaderboard(timestamptz, uuid[], int); -- returtypen har ändrats (avatar)
 create or replace function public.leaderboard(p_since timestamptz, p_ids uuid[] default null, p_limit int default 50)
-returns table (user_id uuid, name text, points bigint, games bigint, best int)
+returns table (user_id uuid, name text, avatar text, points bigint, games bigint, best int)
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select mp.user_id, coalesce(p.name, max(mp.name)) as name,
+  select mp.user_id, coalesce(p.name, max(mp.name)) as name, p.avatar,
          sum(mp.total)::bigint as points, count(*)::bigint as games, max(mp.total) as best
   from public.match_players mp
   join public.matches m on m.id = mp.match_id
   left join public.profiles p on p.id = mp.user_id
   where mp.user_id is not null and mp.total is not null and m.finished_at >= p_since
     and (case when p_ids is null then coalesce(p.registered, false) else mp.user_id = any(p_ids) end)
-  group by mp.user_id, p.name
+  group by mp.user_id, p.name, p.avatar
   order by points desc
   limit p_limit;
 $$;

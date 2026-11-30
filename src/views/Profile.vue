@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AuthSheet from '../components/AuthSheet.vue'
+import Avatar from '../components/Avatar.vue'
+import AvatarPicker from '../components/AvatarPicker.vue'
+import { loadAvatar, saveAvatar } from '../lib/avatar'
+import { TEAM_HEX } from '../lib/teams'
+import type { TeamColor } from '../lib/game'
 import { accountsOn, auth, initAuth, isGuest, pending, signOut } from '../lib/auth'
-import { deleteAccount, follow, getBoard, getMe, setName, unfollow, type BoardRow, type Me } from '../lib/account'
+import { deleteAccount, follow, getBoard, getMe, setAvatar, setName, unfollow, type BoardRow, type Me } from '../lib/account'
 import { achievements, summarize } from '../lib/stats'
 import { getList } from '../lib/songs'
 import { listName, locale, t, type MessageKey } from '../i18n'
@@ -116,7 +121,16 @@ async function remove() {
     await load()
   }
 }
-const initial = computed(() => (me.value?.profile.name ?? '?').slice(0, 1).toUpperCase())
+// ---------- Avatar ----------
+const picker = ref(false)
+const myAvatar = computed(() => me.value?.profile.avatar ?? loadAvatar() ?? null)
+async function pick(a: string) {
+  picker.value = false
+  saveAvatar(a)
+  if (me.value) me.value.profile.avatar = a
+  await setAvatar(a).catch(() => {})
+}
+const teamColor = (id: string | null | undefined) => (id ? TEAM_HEX[id as TeamColor] : undefined)
 const stats = computed(() => {
   const s = summary.value
   return [
@@ -141,7 +155,10 @@ const stats = computed(() => {
 
   <template v-else-if="me">
     <header class="head">
-      <span class="avatar">{{ initial }}</span>
+      <button class="avatar-btn" :aria-label="t('avatar.pick')" @click="picker = true">
+        <Avatar :id="auth.user?.id ?? 'me'" :avatar="myAvatar" :size="60" />
+        <span class="edit" aria-hidden="true">✎</span>
+      </button>
       <div class="grow">
         <form class="row name-row" @submit.prevent="saveName">
           <input v-model="name" maxlength="16" :aria-label="t('profile.name')" :placeholder="t('profile.name')" class="grow" />
@@ -174,6 +191,7 @@ const stats = computed(() => {
           <span class="medal">{{ h.players < 2 ? '🎧' : (['🥇', '🥈', '🥉'][(h.place ?? 9) - 1] ?? '🎵') }}</span>
           <div class="grow">
             <strong>{{ h.players < 2 ? t('profile.solo') : t('profile.place', { n: h.place ?? '–', of: h.players }) }}</strong>
+            <p v-if="h.team" class="small team-line" :style="{ color: teamColor(h.team) }">{{ t('profile.teamPlace', { team: t(`team.${h.team}` as MessageKey), n: h.teamPlace ?? '–' }) }}</p>
             <p class="muted small">{{ fmtDate(h.at) }} · {{ getList(h.list ?? undefined).flag }} {{ listName(getList(h.list ?? undefined).id) }} · {{ t('profile.exactShort', { n: h.exact }) }}</p>
           </div>
           <span class="pts">{{ t('profile.points', { n: h.total }) }}</span>
@@ -214,6 +232,7 @@ const stats = computed(() => {
       <ol v-else class="list">
         <li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.me }">
           <span class="place">{{ i + 1 }}</span>
+          <Avatar :id="r.user_id" :avatar="r.avatar" :size="32" />
           <div class="grow">
             <strong>{{ r.name ?? '–' }}</strong>
             <p class="muted small">{{ t('profile.boardMeta', { n: r.games, best: r.best }) }}</p>
@@ -240,7 +259,7 @@ const stats = computed(() => {
       <p v-if="!me.friends.length" class="muted center">{{ t('profile.noFriends') }}</p>
       <ul v-else class="list">
         <li v-for="f in me.friends" :key="f.id">
-          <span class="avatar sm">{{ (f.name ?? '?').slice(0, 1).toUpperCase() }}</span>
+          <Avatar :id="f.id" :avatar="f.avatar" :size="38" />
           <div class="grow">
             <strong>{{ f.name ?? f.code }}</strong>
             <p class="muted small">{{ t('profile.weekPoints', { n: f.week }) }}</p>
@@ -258,6 +277,7 @@ const stats = computed(() => {
   </template>
 
   <AuthSheet v-if="login" @close="login = false" />
+  <AvatarPicker v-if="picker" :current="myAvatar ?? undefined" @pick="pick" @close="picker = false" />
 </template>
 
 <style scoped>
@@ -266,6 +286,12 @@ const stats = computed(() => {
   width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--gold); color: #15112b; font: 800 24px Unbounded, sans-serif;
 }
+.avatar-btn { position: relative; background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
+.avatar-btn .edit {
+  position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--gold); color: #15112b; font-size: 12px; font-weight: 800;
+}
+.team-line { font-weight: 700; margin: 0; }
 .avatar.sm { width: 38px; height: 38px; font-size: 16px; background: var(--bg2); color: var(--ink); border: 2px solid var(--line); }
 .name-row { flex-wrap: nowrap; }
 .name-row input { font: 800 20px Unbounded, sans-serif; background: transparent; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; padding: 4px 0; min-height: 0; }

@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { rank } from '../lib/game'
 import { t } from '../i18n'
 import Lock from './icons/Lock.vue'
+import Avatar from './Avatar.vue'
 
 const props = defineProps<{
-  players: { id: string; name: string }[]
+  players: { id: string; name: string; avatar?: string }[]
   totals: Record<string, number>
   meId?: string
   final?: boolean
@@ -28,6 +29,7 @@ const visible = (i: number, id: string) => !props.hidden || id === props.meId ||
     <li v-for="(r, i) in rows" :key="r.id" :class="{ me: r.id === meId, secret: !visible(i, r.id) }">
       <span class="place">{{ r.place }}</span>
       <template v-if="visible(i, r.id)">
+        <Avatar :id="r.id" :avatar="r.avatar" :size="30" />
         <strong>{{ r.name }}</strong>
         <span v-if="r.id === meId" class="tag mint">{{ t('common.you') }}</span>
         <template v-if="final && rows.length > 1">

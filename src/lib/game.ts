@@ -156,7 +156,7 @@ export interface Ranked {
 }
 
 /** Sorterar fallande (flest poäng först). Lika poäng delar placering. */
-export function rank(players: { id: string; name: string }[], totals: Record<string, number>): Ranked[] {
+export function rank<P extends { id: string; name: string }>(players: P[], totals: Record<string, number>): (P & Ranked)[] {
   const sorted = players
     .map((p) => ({ ...p, total: totals[p.id] ?? 0 }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'sv'))
@@ -180,3 +180,45 @@ export function verdict(diff: number | null): MessageKey {
   if (diff < 10) return 'verdict.ok' // 10+ år fel ger 0 p
   return 'verdict.far'
 }
+
+// ---------- Lagläge ----------
+export type TeamMode = 'off' | 'pairs' | 'two'
+export const TEAM_COLORS = ['blue', 'red', 'green', 'yellow', 'purple', 'orange', 'pink', 'teal'] as const
+export type TeamColor = (typeof TEAM_COLORS)[number]
+export interface Team { id: TeamColor; members: string[] }
+
+/** Minsta antal spelare för lagläget */
+export const minPlayersFor = (mode: TeamMode) => (mode === 'pairs' ? 4 : mode === 'two' ? 2 : 0)
+
+/**
+ * Lottar lag. "Två och två": lag om två (vid udda antal blir ett lag tre), högst 8 lag.
+ * "2 lag": två lika stora lag.
+ */
+export function makeTeams(ids: string[], mode: TeamMode, rnd = Math.random): Team[] | undefined {
+  if (mode === 'off' || ids.length < minPlayersFor(mode)) return undefined
+  const count = mode === 'two' ? 2 : Math.min(TEAM_COLORS.length, Math.floor(ids.length / 2))
+  const teams: Team[] = Array.from({ length: count }, (_, i) => ({ id: TEAM_COLORS[i], members: [] }))
+  shuffle(ids, rnd).forEach((id, i) => teams[i % count].members.push(id))
+  return teams
+}
+
+export interface RankedTeam extends Team { total: number; place: number }
+
+/** Lagets poäng = snittet av medlemmarnas poäng (rättvist även när ett lag har tre). */
+export function rankTeams(teams: Team[], totals: Record<string, number>): RankedTeam[] {
+  const scored = teams.map((t) => ({
+    ...t,
+    total: t.members.length ? Math.round(t.members.reduce((n, id) => n + (totals[id] ?? 0), 0) / t.members.length) : 0,
+  }))
+  scored.sort((a, b) => b.total - a.total)
+  let place = 0
+  let prev = -1
+  return scored.map((t, i) => {
+    if (t.total !== prev) {
+      place = i + 1
+      prev = t.total
+    }
+    return { ...t, place }
+  })
+}
+export const teamOf = (teams: Team[] | undefined, id: string) => teams?.find((t) => t.members.includes(id))

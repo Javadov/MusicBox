@@ -1,6 +1,7 @@
 // Sparar en spelad match. Värden rapporterar allas poäng, varje spelare kopplar sin egen rad till sitt konto.
 import { session, json, ensureProfile, cleanName } from './_account.js'
 
+const TEAMS = new Set(['blue', 'red', 'green', 'yellow', 'purple', 'orange', 'pink', 'teal'])
 const MAX_PER_SONG = 300 // 100 + 50 bonus, dubbla poäng → 300
 const int = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null)
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null)
@@ -34,6 +35,8 @@ export async function POST(request) {
       guessed: int(p?.guessed, songs),
       sum_diff: int(p?.sumDiff, songs * 100),
       best_streak: int(p?.bestStreak, songs),
+      team: TEAMS.has(p?.team) ? p.team : null,
+      team_place: int(p?.teamPlace, 8),
     })).filter((r) => r.pid)
     const m = await client.from('matches').upsert({ ...match, players: rows.length, host: user.id })
     if (m.error) return json({ error: m.error.message }, 500)

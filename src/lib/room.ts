@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import { decadeHint, drawSongs, points, rank, speedBonus, speedFactor, tokensFor, yearDiff } from './game'
+import { decadeHint, drawSongs, makeTeams, points, rank, speedBonus, speedFactor, tokensFor, yearDiff, type Team, type TeamMode } from './game'
 import { markPlayed, recentSongs } from './recent'
 import { correctedYear, findClip } from './itunes'
 import { CLIP_SECONDS } from './audio'
@@ -21,6 +21,8 @@ export type Phase = 'lobby' | 'loading' | 'listen' | 'reveal' | 'final'
 export interface Player {
   id: string
   name: string
+  /** emoji (valfri – annars en fast emoji utifrån id) */
+  avatar?: string
 }
 export interface RoomState {
   phase: Phase
@@ -65,6 +67,10 @@ export interface RoomState {
   tokens?: Record<string, number>
   /** värdens appversion – gäster med en annan version uppmanas uppdatera */
   v?: string
+  /** lagläge: av, två och två eller två lag (lottas när matchen startar) */
+  teamMode?: TeamMode
+  /** lagen i matchen (bara i lagläge) */
+  teams?: Team[]
   /** matchens id (rumskod + starttid) – samma för alla i rummet, används för historiken */
   matchId?: string
   /** träffsäkerhet per spelare under matchen (för historik och statistik) */
@@ -126,7 +132,7 @@ export interface AppError {
 /** Det värden kan ställa in i lobbyn. */
 export type RoomSettings = Pick<
   RoomState,
-  'total' | 'audioAll' | 'guessSeconds' | 'guessDuring' | 'clipSeconds' | 'list' | 'tokensOn'
+  'total' | 'audioAll' | 'guessSeconds' | 'guessDuring' | 'clipSeconds' | 'list' | 'tokensOn' | 'teamMode'
 >
 
 /** Allt värden behöver för att fortsätta en match efter att appen kraschat eller stängts. */
@@ -204,10 +210,12 @@ export function guessWindow(s: { guessSeconds: number; guessDuring?: boolean; cl
   return { opens, closes: opens + s.guessSeconds }
 }
 
-export function useRoom(code: string, name: string, isHost: boolean) {
+export function useRoom(code: string, name: string, isHost: boolean, avatar?: string) {
   // Värden fortsätter en sparad match? Då är värden samma spelare som förut.
   const snap = isHost ? storage.get<HostSnapshot>(hostSnapshotKey(code)) : null
-  const me: Player = { id: snap?.hostId ?? playerId(code), name }
+  const me: Player = { id: snap?.hostId ?? playerId(code), name, avatar }
+  /** spelarnas avatarer (från närvaron) */
+  const avatars = new Map<string, string>()
   const state = ref<RoomState | null>(null)
   const present = ref<(Player & { host: boolean })[]>([])
   const connected = ref(false)
@@ -365,11 +373,12 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       config: { broadcast: { self: false }, presence: { key: me.id } },
     })
     ch.on('presence', { event: 'sync' }, () => {
-      const ps = ch.presenceState<{ name: string; host: boolean }>()
+      const ps = ch.presenceState<{ name: string; host: boolean; avatar?: string }>()
       // senaste posten gäller (spelaren kan ha bytt alias i lobbyn)
       present.value = Object.entries(ps).map(([id, metas]) => {
         const m = metas[metas.length - 1]
-        return { id, name: m?.name ?? '?', host: !!m?.host }
+        if (m?.avatar) avatars.set(id, m.avatar)
+        return { id, name: m?.name ?? '?', host: !!m?.host, avatar: m?.avatar }
       })
       if (isHost && state.value?.phase === 'lobby') {
         for (const p of present.value) members.set(p.id, p.name)
@@ -393,7 +402,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       if (isHost && state.value?.phase === 'lobby') members.delete(payload.id)
     })
     ch.on('broadcast', { event: 'claim' }, ({ payload }) => {
-      if (isHost) hostClaim(payload.id, payload.name)
+      if (isHost) hostClaim(payload.id, payload.name, payload.avatar)
     })
     ch.on('broadcast', { event: 'token' }, ({ payload }) => {
       if (isHost) hostToken(payload.id, payload.kind, payload.roundId, payload.index)
@@ -424,7 +433,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
         connected.value = true
         reconnecting.value = false
         error.value = null
-        await ch.track({ name: me.name, host: isHost })
+        await ch.track({ name: me.name, host: isHost, avatar: me.avatar })
         if (isHost && resumed && !wasReconnect) {
           resume()
         } else if (isHost) {
@@ -486,25 +495,25 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       if (!listed)
         lobbyCheck = setTimeout(() => {
           if (state.value?.phase === 'lobby' && !state.value.players.some((p) => p.id === me.id))
-            channel.value?.track({ name: me.name, host: false })
+            channel.value?.track({ name: me.name, host: false, avatar: me.avatar })
         }, 2500)
       return
     }
     // matchen har startat utan oss trots att vi var i lobbyn – be om vår plats
     if (!listed && sawLobby && s.phase !== 'final' && Date.now() - lastClaim > 3000) {
       lastClaim = Date.now()
-      channel.value?.send({ type: 'broadcast', event: 'claim', payload: { id: me.id, name: me.name } })
+      channel.value?.send({ type: 'broadcast', event: 'claim', payload: { id: me.id, name: me.name, avatar: me.avatar } })
     }
   }
 
   /** Värden: någon som var i lobbyn saknas i matchen – släpp in (behåller ev. poäng). */
-  function hostClaim(id: string, name: string) {
+  function hostClaim(id: string, name: string, avatar?: string) {
     const s = state.value
     if (!s || s.phase === 'lobby' || s.phase === 'final' || s.players.some((p) => p.id === id)) return
     members.set(id, name)
     const next: RoomState = {
       ...s,
-      players: [...s.players, { id, name }],
+      players: [...s.players, { id, name, avatar }],
       totals: { ...s.totals, [id]: s.totals[id] ?? 0 },
       tokens: s.tokensOn ? { ...s.tokens, [id]: s.tokens?.[id] ?? tokensFor(s.total) } : s.tokens,
     }
@@ -518,7 +527,15 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     const name = n.trim().replace(/\s+/g, ' ').slice(0, 16)
     if (!name || name === me.name) return
     me.name = name
-    channel.value?.track({ name, host: isHost })
+    channel.value?.track({ name, host: isHost, avatar: me.avatar })
+  }
+
+  /** Byt avatar (i lobbyn) */
+  function setAvatar(a: string) {
+    if (a === me.avatar) return
+    me.avatar = a
+    avatars.set(me.id, a)
+    channel.value?.track({ name: me.name, host: isHost, avatar: a })
   }
 
   function leave() {
@@ -602,7 +619,8 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     // Alla som varit i lobbyn är med – även den som tappade anslutningen precis nu.
     // Efter start kommer bara de här spelarna in igen (nya får vänta till nästa omgång).
     for (const p of present.value) members.set(p.id, p.name)
-    const players = [...members].map(([id, name]) => ({ id, name }))
+    const players: Player[] = [...members].map(([id, name]) => ({ id, name, avatar: avatars.get(id) }))
+    const teams = makeTeams(players.map((p) => p.id), s.teamMode ?? 'off')
     // visa "laddar" direkt medan låtlistan hämtas
     const tokens = s.tokensOn ? Object.fromEntries(players.map((p) => [p.id, tokensFor(s.total)])) : {}
     gameStartedAt = Date.now()
@@ -611,7 +629,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       clipSeconds: s.clipSeconds, tokensOn: !!s.tokensOn,
     }, code)
     send({
-      ...s, phase: 'loading', players, tokens, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0,
+      ...s, phase: 'loading', players, tokens, teams, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0,
       matchId: `${code}-${gameStartedAt}`, stats: Object.fromEntries(players.map((p) => [p.id, emptyStats()])),
     })
     try {
@@ -794,7 +812,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     // ny omgång: de som är i rummet nu (även de som väntat under förra matchen)
     members.clear()
     for (const p of present.value) members.set(p.id, p.name)
-    send({ ...base(), phase: 'lobby', round: 0, totals: {}, reveal: undefined, matchId: undefined, stats: undefined })
+    send({ ...base(), phase: 'lobby', round: 0, totals: {}, reveal: undefined, matchId: undefined, stats: undefined, teams: undefined })
     hostLobby()
   }
 
@@ -823,5 +841,6 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     hostFinal,
     hostAgain,
     rename,
+    setAvatar,
   }
 }

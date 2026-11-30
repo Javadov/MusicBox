@@ -1,20 +1,39 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { rank } from '../lib/game'
+import { rank, rankTeams, type Team } from '../lib/game'
+import { TEAM_HEX } from '../lib/teams'
+import Avatar from './Avatar.vue'
+import Standings from './Standings.vue'
+import type { MessageKey } from '../i18n'
 import { t } from '../i18n'
 import { playFanfare } from '../lib/audio'
 
 const props = defineProps<{
-  players: { id: string; name: string }[]
+  players: { id: string; name: string; avatar?: string }[]
   totals: Record<string, number>
+  /** lagläge: pallen visar lagen, spelarna listas under */
+  teams?: Team[]
   meId?: string
   /** spela fanfaren (online: bara på telefoner som har ljud på) */
   sound?: boolean
 }>()
 
-const rows = computed(() => rank(props.players, props.totals))
+interface Entry { id: string; name: string; total: number; place: number; members: { id: string; avatar?: string }[]; color?: string }
+const player = (id: string) => props.players.find((p) => p.id === id)
+/** Det som står på pallen: lagen i lagläge, annars spelarna */
+const rows = computed<Entry[]>(() =>
+  props.teams?.length
+    ? rankTeams(props.teams, props.totals).map((tm) => ({
+        id: tm.id, name: t(`team.${tm.id}` as MessageKey), total: tm.total, place: tm.place,
+        members: tm.members.map((id) => ({ id, avatar: player(id)?.avatar })), color: TEAM_HEX[tm.id],
+      }))
+    : rank(props.players, props.totals).map((r) => ({ ...r, members: [{ id: r.id, avatar: r.avatar }] })),
+)
+const teamMode = computed(() => !!props.teams?.length)
+/** Mitt lag (lagläge) eller jag */
+const mine = (e: Entry) => !!props.meId && e.members.some((m) => m.id === props.meId)
 const solo = computed(() => rows.value.length === 1)
-const me = computed(() => rows.value.find((r) => r.id === props.meId))
+const me = computed(() => rows.value.find(mine))
 const winners = computed(() => rows.value.filter((r) => r.place === 1))
 
 /** Pallen: 2:an till vänster, 1:an i mitten, 3:an till höger. */
@@ -27,6 +46,11 @@ const rest = computed(() => rows.value.slice(3))
 
 const headline = computed(() => {
   if (solo.value) return t('final.soloScore', { n: rows.value[0].total })
+  if (teamMode.value) {
+    if (me.value?.place === 1) return winners.value.length > 1 ? t('final.teamShare') : t('final.teamWon')
+    if (winners.value.length > 1) return t('final.tie')
+    return t('final.teamWinnerIs', { name: winners.value[0]?.name ?? '' })
+  }
   if (me.value?.place === 1) return winners.value.length > 1 ? t('final.youShare') : t('final.youWon')
   if (me.value) return t('final.youPlace', { n: me.value.place })
   return winners.value.length > 1 ? t('final.tie') : t('final.winnerIs', { name: winners.value[0]?.name ?? '' })
@@ -52,7 +76,7 @@ function countUp(id: string, total: number, ms = 1100) {
   raf = requestAnimationFrame(step)
 }
 
-const points = (id: string) => (reduced ? (props.totals[id] ?? 0) : (shown.value[id] ?? 0))
+const points = (e: Entry) => (reduced ? e.total : (shown.value[e.id] ?? 0))
 
 // ---------- Konfetti ----------
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -112,7 +136,7 @@ onMounted(() => {
     timers.push(
       setTimeout(() => {
         risen.value = risen.value.map((v, j) => (j === i ? true : v))
-        countUp(r.id, props.totals[r.id] ?? 0)
+        countUp(r.id, r.total)
         if (i === 0) {
           setTimeout(confetti, 450)
           if (props.sound) playFanfare()
@@ -138,26 +162,36 @@ onBeforeUnmount(() => {
         v-for="p in podium"
         :key="p.id"
         class="spot"
-        :class="[`place-${p.slot + 1}`, { up: risen[p.slot], me: p.id === meId }]"
+        :class="[`place-${p.slot + 1}`, { up: risen[p.slot], me: mine(p) }]"
+        :style="p.color ? { '--tc': p.color } : undefined"
       >
         <div class="who">
           <span v-if="p.place === 1" class="crown" aria-hidden="true">👑</span>
-          <span class="avatar">{{ p.name.slice(0, 1).toUpperCase() }}</span>
-          <strong class="name">{{ p.name }}</strong>
-          <span class="score">{{ points(p.id) }} <small>{{ t('common.pointsShort') }}</small></span>
+          <span class="avatar" :class="{ team: p.members.length > 1 }">
+            <Avatar v-for="m in p.members.slice(0, 3)" :key="m.id" :id="m.id" :avatar="m.avatar" :size="p.members.length > 1 ? 30 : p.slot === 0 ? 58 : 46" />
+          </span>
+          <strong class="name" :class="{ tname: !!p.color }">{{ p.name }}</strong>
+          <span class="score">{{ points(p) }} <small>{{ t('common.pointsShort') }}</small></span>
         </div>
         <div class="block"><span>{{ ['🥇', '🥈', '🥉'][p.place - 1] ?? p.place }}</span></div>
       </div>
     </div>
 
     <ol v-if="rest.length" class="list rest" :class="{ in: restIn }">
-      <li v-for="(r, i) in rest" :key="r.id" :style="{ transitionDelay: i * 80 + 'ms' }" :class="{ me: r.id === meId }">
+      <li v-for="(r, i) in rest" :key="r.id" :style="{ transitionDelay: i * 80 + 'ms' }" :class="{ me: mine(r) }">
         <span class="place">{{ r.place }}</span>
-        <strong>{{ r.name }}</strong>
-        <span v-if="r.id === meId" class="tag mint">{{ t('common.you') }}</span>
+        <Avatar v-for="m in r.members.slice(0, 3)" :key="m.id" :id="m.id" :avatar="m.avatar" :size="28" />
+        <strong :style="r.color ? { color: r.color } : undefined">{{ r.name }}</strong>
+        <span v-if="mine(r) && !teamMode" class="tag mint">{{ t('common.you') }}</span>
         <span class="pts">{{ r.total }}<small class="muted"> {{ t('common.pointsShort') }}</small></span>
       </li>
     </ol>
+
+    <!-- lagläge: alla spelare under lagen -->
+    <section v-if="teamMode" class="players-after" :class="{ in: restIn }">
+      <h3>{{ t('final.players') }}</h3>
+      <Standings :players="players" :totals="totals" :me-id="meId" />
+    </section>
   </section>
 </template>
 
@@ -178,14 +212,16 @@ onBeforeUnmount(() => {
   opacity: 0; transform: translateY(14px) scale(.9); transition: opacity .4s ease .25s, transform .5s cubic-bezier(.2, 1.5, .4, 1) .25s;
 }
 .spot.up .who { opacity: 1; transform: none; }
-.avatar {
-  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--bg2); color: var(--ink); font: 800 22px Unbounded, sans-serif; border: 3px solid var(--line);
-}
-.place-1 .avatar { width: 64px; height: 64px; font-size: 28px; border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 181, 71, .5); }
+.avatar { display: flex; justify-content: center; border-radius: 999px; padding: 3px; border: 3px solid var(--line); }
+.avatar.team { gap: 0; }
+.avatar.team > * + * { margin-left: -8px; }
+.place-1 .avatar { border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 181, 71, .5); }
 .place-2 .avatar { border-color: #cfd6e6; }
 .place-3 .avatar { border-color: #e0995e; }
 .spot.me .avatar { outline: 3px solid var(--mint); outline-offset: 3px; }
+.tname { color: var(--tc); }
+.players-after { display: flex; flex-direction: column; gap: 10px; opacity: 0; transition: opacity .5s ease .3s; }
+.players-after.in { opacity: 1; }
 .crown { font-size: 30px; line-height: 1; margin-bottom: -6px; animation: bounce 1.2s ease-in-out infinite; }
 .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .score { font: 800 20px Unbounded, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; }

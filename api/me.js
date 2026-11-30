@@ -8,7 +8,7 @@ export async function GET(request) {
   const [history, follows] = await Promise.all([
     client
       .from('match_players')
-      .select('match_id, total, place, exact, close, guessed, sum_diff, best_streak, matches!inner(finished_at, list, songs, players, room)')
+      .select('match_id, total, place, exact, close, guessed, sum_diff, best_streak, team, team_place, matches!inner(finished_at, list, songs, players, room)')
       .eq('user_id', user.id)
       .not('total', 'is', null)
       .limit(1000),
@@ -19,20 +19,20 @@ export async function GET(request) {
   let friends = []
   if (ids.length) {
     const [names, week] = await Promise.all([
-      client.from('profiles').select('id, name, friend_code').in('id', ids),
+      client.from('profiles').select('id, name, friend_code, avatar').in('id', ids),
       client.rpc('leaderboard', { p_since: weekStart(), p_ids: ids, p_limit: 200 }),
     ])
     const pts = new Map((week.data ?? []).map((r) => [r.user_id, r]))
-    friends = (names.data ?? []).map((f) => ({ id: f.id, name: f.name, code: f.friend_code, week: pts.get(f.id)?.points ?? 0 }))
+    friends = (names.data ?? []).map((f) => ({ id: f.id, name: f.name, code: f.friend_code, avatar: f.avatar, week: pts.get(f.id)?.points ?? 0 }))
   }
   const rows = (history.data ?? []).map((r) => ({
     id: r.match_id, at: r.matches.finished_at, list: r.matches.list, songs: r.matches.songs, players: r.matches.players,
     total: r.total, place: r.place, exact: r.exact ?? 0, close: r.close ?? 0, guessed: r.guessed ?? 0,
-    sumDiff: r.sum_diff ?? 0, bestStreak: r.best_streak ?? 0,
+    sumDiff: r.sum_diff ?? 0, bestStreak: r.best_streak ?? 0, team: r.team, teamPlace: r.team_place,
   }))
   rows.sort((a, b) => (a.at < b.at ? 1 : -1))
   return json({
-    profile: { name: profile.name, code: profile.friend_code, registered: !user.is_anonymous, email: user.email ?? null },
+    profile: { name: profile.name, code: profile.friend_code, avatar: profile.avatar ?? null, registered: !user.is_anonymous, email: user.email ?? null },
     history: rows,
     friends,
   })
@@ -54,6 +54,12 @@ export async function POST(request) {
       if (!name) return json({ error: 'bad_name' }, 400)
       await client.from('profiles').update({ name }).eq('id', user.id)
       return json({ ok: true, name })
+    }
+    case 'avatar': {
+      const avatar = typeof body.avatar === 'string' && body.avatar.length <= 8 ? body.avatar : null
+      if (!avatar) return json({ error: 'bad_avatar' }, 400)
+      await client.from('profiles').update({ avatar }).eq('id', user.id)
+      return json({ ok: true, avatar })
     }
     case 'follow': {
       const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''

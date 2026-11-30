@@ -53,6 +53,7 @@ const RULES: { id: string; icon: string; value: (s: Summary, rows: HistoryRow[])
   { id: 'games10', icon: '📀', value: (s) => s.games, goal: 10 },
   { id: 'exact10', icon: '🎼', value: (s) => s.exact, goal: 10 },
   { id: 'score1000', icon: '⭐', value: (s) => s.bestScore, goal: 1000 },
+  { id: 'team_win', icon: '🤝', value: (_s, rows) => rows.filter((r) => r.team && r.teamPlace === 1).length, goal: 1 },
   { id: 'hat_trick', icon: '🎩', value: (_s, rows) => rows.reduce((m, r) => Math.max(m, r.exact), 0), goal: 3 },
   { id: 'wins10', icon: '👑', value: (s) => s.wins, goal: 10 },
   { id: 'games50', icon: '💿', value: (s) => s.games, goal: 50 },

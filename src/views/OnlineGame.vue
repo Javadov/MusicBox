@@ -6,10 +6,17 @@ import Standings from '../components/Standings.vue'
 import FinalResults from '../components/FinalResults.vue'
 import Coin from '../components/icons/Coin.vue'
 import Logo from '../components/Logo.vue'
+import Avatar from '../components/Avatar.vue'
+import AvatarPicker from '../components/AvatarPicker.vue'
+import TeamStandings from '../components/TeamStandings.vue'
+import { loadAvatar, saveAvatar, defaultAvatar } from '../lib/avatar'
+import { TEAM_HEX } from '../lib/teams'
+import { minPlayersFor, teamOf, type TeamMode } from '../lib/game'
+import type { MessageKey } from '../i18n'
 import AccountLine from '../components/AccountLine.vue'
 import AuthSheet from '../components/AuthSheet.vue'
 import { initAuth, isGuest, accountsOn } from '../lib/auth'
-import { getMe, reportMatch, setName } from '../lib/account'
+import { getMe, reportMatch, setAvatar as setAvatarApi, setName } from '../lib/account'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
@@ -56,6 +63,7 @@ const guessDuring = ref(false)
 const clipSeconds = ref(CLIP_SECONDS)
 const list = ref<ListId>(DEFAULT_LIST)
 const tokensOn = ref(true)
+const teamMode = ref<TeamMode>('off')
 
 // I läget "direkt" måste gissningstiden räcka hela låten – justera det andra valet automatiskt
 function setClip(n: number) {
@@ -77,7 +85,7 @@ async function enter() {
   if (!name.value.trim() || !codeOk.value) return
   await unlockAudio()
   try { localStorage.setItem('ag-name', name.value.trim()) } catch { /* */ }
-  const r = useRoom(code.value.trim(), name.value.trim(), isHost)
+  const r = useRoom(code.value.trim(), name.value.trim(), isHost, avatar.value)
   // Värden fortsätter en sparad match: visa matchens inställningar, inte standardvärdena
   const st = r.state.value
   if (r.resumed && st) {
@@ -88,6 +96,7 @@ async function enter() {
     clipSeconds.value = st.clipSeconds ?? CLIP_SECONDS
     list.value = st.list ?? DEFAULT_LIST
     tokensOn.value = st.tokensOn ?? true
+    teamMode.value = st.teamMode ?? 'off'
   }
   room.value = r
   r.onState.value = onState
@@ -147,8 +156,9 @@ const pushSettings = () =>
     clipSeconds: clipSeconds.value,
     list: list.value,
     tokensOn: tokensOn.value,
+    teamMode: teamMode.value,
   })
-watch([count, audioAll, guessSeconds, guessDuring, clipSeconds, list, tokensOn], pushSettings)
+watch([count, audioAll, guessSeconds, guessDuring, clipSeconds, list, tokensOn, teamMode], pushSettings)
 watch(
   () => room.value?.connected.value,
   (c) => c && isHost && pushSettings(),
@@ -157,6 +167,27 @@ watch(
 const s = computed(() => room.value?.state.value ?? null)
 const me = computed(() => room.value?.me)
 const loginOpen = ref(false)
+
+// ---------- Avatar ----------
+const avatar = ref<string | undefined>(loadAvatar())
+const pickerOpen = ref(false)
+/** Avataren som visas innan rummet finns (vald eller en fast utifrån namnet) */
+const shownAvatar = computed(() => avatar.value ?? defaultAvatar(name.value.trim() || 'x'))
+function pickAvatar(a: string) {
+  avatar.value = a
+  saveAvatar(a)
+  pickerOpen.value = false
+  room.value?.setAvatar(a)
+  if (!isGuest.value) setAvatarApi(a).catch(() => {})
+}
+
+// ---------- Lag ----------
+const myTeam = computed(() => (me.value ? teamOf(s.value?.teams, me.value.id) : undefined))
+const teamName = (id: string) => t(`team.${id}` as MessageKey)
+const teamMates = computed(() =>
+  (myTeam.value?.members ?? []).filter((id) => id !== me.value?.id).map((id) => s.value?.players.find((p) => p.id === id)?.name ?? '?'),
+)
+const tooFewForTeams = computed(() => teamMode.value !== 'off' && (room.value?.present.value.length ?? 0) < minPlayersFor(teamMode.value))
 const inGame = computed(() => !!s.value?.players.some((p) => p.id === me.value?.id))
 const elapsed = computed(() => (room.value ? now.value - room.value.startAt.value : 0))
 const countdown = computed(() => Math.ceil(-elapsed.value / 1000))
@@ -316,6 +347,10 @@ onBeforeUnmount(() => {
     <span v-else-if="room" class="muted small">{{ t('online.room', { code }) }}</span>
   </div>
 
+  <p v-if="myTeam && s && s.phase !== 'lobby' && s.phase !== 'final' && !connectingView" class="my-team" :style="{ '--c': TEAM_HEX[myTeam.id] }">
+    <span class="dot" />{{ teamName(myTeam.id) }}<template v-if="teamMates.length"> · {{ t('teams.with', { names: teamMates.join(' & ') }) }}</template>
+  </p>
+
   <!-- ANSLUT -->
   <template v-if="!room">
     <h2 v-if="!connectingView">{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
@@ -325,9 +360,14 @@ onBeforeUnmount(() => {
         <button type="button" class="link" @click="editName = true">{{ t('online.change') }}</button>
       </div>
       <template v-else>
-        <label class="field">{{ t('online.yourName') }}
-          <input id="name" v-model="name" type="text" maxlength="16" autocomplete="nickname" :placeholder="t('online.namePlaceholder')" />
-        </label>
+        <div class="name-row">
+          <button type="button" id="pick-avatar" class="av-btn" :aria-label="t('avatar.pick')" @click="pickerOpen = true">
+            <span>{{ shownAvatar }}</span>
+          </button>
+          <label class="field grow">{{ t('online.yourName') }}
+            <input id="name" v-model="name" type="text" maxlength="16" autocomplete="nickname" :placeholder="t('online.namePlaceholder')" />
+          </label>
+        </div>
         <AccountLine @profile="emit('profile')" />
       </template>
       <label v-if="!isHost" class="field">{{ t('online.roomCode') }}
@@ -361,11 +401,16 @@ onBeforeUnmount(() => {
         <button class="roomcode" @click="copyCode" :aria-label="t('online.copyCode')">{{ code }}</button>
         <p class="muted small">{{ t('online.shareHint', { join: t('home.join') }) }}</p>
         <p v-if="!isHost" class="small">{{ t('online.listIs') }} <strong>{{ getList(s.list).flag }} {{ listName(getList(s.list).id) }}</strong></p>
+        <p v-if="!isHost && s.teamMode && s.teamMode !== 'off'" class="small">{{ t('teams.mode') }}: <strong>{{ t(`teams.${s.teamMode}` as MessageKey) }}</strong></p>
       </section>
       <section class="card stack">
         <h3>{{ t('online.players', { n: room.present.value.length }) }}</h3>
         <ul class="list">
           <li v-for="p in room.present.value" :key="p.id">
+            <button v-if="p.id === me?.id" class="av-mini" :aria-label="t('avatar.pick')" @click="pickerOpen = true">
+              <Avatar :id="p.id" :avatar="avatar ?? p.avatar" :size="34" />
+            </button>
+            <Avatar v-else :id="p.id" :avatar="p.avatar" :size="34" />
             <form v-if="p.id === me?.id && renaming" class="rename" @submit.prevent="saveRename">
               <input v-model="newName" maxlength="16" autofocus :aria-label="t('online.yourName')" @blur="saveRename" />
             </form>
@@ -409,6 +454,11 @@ onBeforeUnmount(() => {
             <button class="chip" :class="{ on: !tokensOn }" @click="tokensOn = false">{{ t('online.off') }}</button>
           </div>
           <p class="muted small">{{ t('online.tokensHelp') }}</p>
+          <h3>{{ t('teams.mode') }}</h3>
+          <div class="row">
+            <button v-for="m in (['off', 'pairs', 'two'] as TeamMode[])" :key="m" class="chip" :class="{ on: teamMode === m }" @click="teamMode = m">{{ t(`teams.${m}` as MessageKey) }}</button>
+          </div>
+          <p class="muted small">{{ t(tooFewForTeams ? 'teams.tooFew' : 'teams.help', { n: minPlayersFor(teamMode) }) }}</p>
         </section>
         <button id="start-online" class="btn" :disabled="room.present.value.length < 1" @click="room.hostStart()">{{ t('online.startGame') }}</button>
       </template>
@@ -417,7 +467,11 @@ onBeforeUnmount(() => {
 
     <!-- LADDAR -->
     <template v-else-if="s.phase === 'loading'">
-      <Vinyl :progress="0" />
+      <template v-if="s.teams?.length">
+        <h2 class="center">{{ t('teams.drawn') }}</h2>
+        <TeamStandings :teams="s.teams" :totals="s.totals" :players="s.players" :me-id="me?.id" />
+      </template>
+      <Vinyl v-else :progress="0" />
       <p class="center muted">{{ t('online.hostLoading') }}</p>
     </template>
 
@@ -473,6 +527,7 @@ onBeforeUnmount(() => {
       </div>
       <ul class="list">
         <li v-for="r in revealRows" :key="r.id">
+          <Avatar :id="r.id" :avatar="r.avatar" :size="30" :team="teamOf(s.teams, r.id)?.id" />
           <strong>{{ r.name }}</strong>
           <span class="muted">{{ r.g ?? t('online.noGuess') }}<small v-if="r.auto" :title="t('online.notDoneTitle')"> · {{ t('online.notDone') }}</small></span>
           <span class="tag" :class="{ gold: r.diff != null && r.diff <= 2 }">{{ t(verdict(r.diff)) }}</span>
@@ -484,6 +539,7 @@ onBeforeUnmount(() => {
         <span class="muted small">{{ myTokens || !inGame ? t('tokens.peekHelp') : t('tokens.noneLeft') }}</span>
         <span v-if="inGame" class="coins"><Coin /> {{ myTokens }}</span>
       </div>
+      <TeamStandings v-if="s.teams?.length" :teams="s.teams" :totals="s.totals" :players="s.players" :me-id="me?.id" />
       <Standings
         :players="s.players" :totals="s.totals" :me-id="me?.id"
         :hidden="!!s.tokensOn" :peeked="peekedNow" :can-peek="inGame && myTokens > 0"
@@ -502,7 +558,7 @@ onBeforeUnmount(() => {
 
     <!-- SLUT -->
     <template v-else-if="s.phase === 'final'">
-      <FinalResults :players="s.players" :totals="s.totals" :me-id="me?.id" :sound="hearsAudio" />
+      <FinalResults :players="s.players" :totals="s.totals" :teams="s.teams" :me-id="me?.id" :sound="hearsAudio" />
       <section v-if="accountsOn && isGuest && inGame && me" class="card stack save-card">
         <strong>{{ t('account.finalPrompt', { n: s.totals[me.id] ?? 0 }) }}</strong>
         <p class="muted small">{{ t('account.finalPromptText') }}</p>
@@ -514,9 +570,18 @@ onBeforeUnmount(() => {
       <button class="btn ghost" @click="exitGame()">{{ t('common.toStart') }}</button>
     </template>
   </template>
+  <AvatarPicker v-if="pickerOpen" :current="avatar ?? me?.avatar" @pick="pickAvatar" @close="pickerOpen = false" />
 </template>
 
 <style scoped>
+.name-row { display: flex; align-items: flex-end; gap: 12px; }
+.av-btn {
+  width: 56px; height: 56px; flex: none; border-radius: 50%; border: 2px dashed var(--line); background: var(--bg2);
+  font-size: 30px; cursor: pointer; display: grid; place-items: center; padding: 0;
+}
+.av-mini { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold); }
+.my-team { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--c); margin: -6px 0 0; }
+.my-team .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .connecting {
   position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
 }
