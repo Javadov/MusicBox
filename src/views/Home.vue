@@ -31,51 +31,66 @@ function forget() {
 </script>
 
 <template>
-  <header class="stack center hero">
-    <h1 class="brand"><Logo :size="46" /></h1>
-    <p class="muted">{{ t('home.intro1') }}<br /></p>
-  </header>
+  <!-- Fast helskärm (som en app): inget att skrolla eller studsa, panoramat i mitten -->
+  <div class="home">
+    <header class="hero">
+      <h1 class="brand"><Logo :size="46" /></h1>
+    </header>
 
-  <section v-if="active" id="active-game" class="card stack resume">
-    <div>
-      <strong>{{ t('home.activeGame') }}</strong>
-      <p class="muted small">
-        {{ t('online.room', { code: active.code }) }} · {{ active.name }}<template v-if="active.host"> · {{ t('online.host') }}</template>
-      </p>
-    </div>
-    <div class="resume-actions">
-      <button id="rejoin" class="btn" @click="rejoin">{{ t('home.rejoin') }}</button>
-      <button id="forget" class="btn ghost" @click="forget">{{ t('home.leaveGame') }}</button>
-    </div>
-  </section>
+    <section v-if="active" id="active-game" class="card stack resume">
+      <div>
+        <strong>{{ t('home.activeGame') }}</strong>
+        <p class="muted small">
+          {{ t('online.room', { code: active.code }) }} · {{ active.name }}<template v-if="active.host"> · {{ t('online.host') }}</template>
+        </p>
+      </div>
+      <div class="resume-actions">
+        <button id="rejoin" class="btn" @click="rejoin">{{ t('home.rejoin') }}</button>
+        <button id="forget" class="btn ghost" @click="forget">{{ t('home.leaveGame') }}</button>
+      </div>
+    </section>
+    <InstallPrompt v-else />
 
-  <InstallPrompt v-if="!active" />
-  <PanoramaTimeline v-model="year" intro />
-  <div class="spacer" />
-  <div class="stack">
-    <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
-    <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-    <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">{{ t('home.host') }}</button>
-    <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
-    <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
+    <div class="middle">
+      <PanoramaTimeline v-model="year" intro />
+      <p class="muted center hint">{{ t('home.intro1') }}</p>
+    </div>
+
+    <div class="stack">
+      <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
+      <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
+      <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">{{ t('home.host') }}</button>
+      <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
+      <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
+    </div>
+    <nav class="foot">
+      <button v-if="online" id="btn-profile" class="icon-btn" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+      </button>
+      <LangSelect compact />
+    </nav>
   </div>
-  <nav class="foot">
-    <button v-if="online" id="btn-profile" class="icon-btn" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
-    </button>
-    <LangSelect compact />
-  </nav>
 </template>
 
 <style scoped>
-.foot { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: -4px; }
-.icon-btn {
-  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  background: transparent; border: 1.5px solid var(--line); color: var(--muted);
+.home {
+  position: fixed; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; gap: 14px;
+  width: 100%; max-width: 520px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 10px);
+  overflow: hidden; overscroll-behavior: none;
 }
-.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.icon-btn.in { border-color: var(--gold); color: var(--gold); }
-.hero { padding-top: 4px; gap: 12px; align-items: center; }
+.middle { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.hint { margin-top: 12px; font-size: 15px; }
+.foot { display: flex; justify-content: center; align-items: center; gap: 22px; }
+/* samma storlek som flaggan, ingen ram – lyser gult när man är inloggad */
+.icon-btn {
+  width: 44px; height: 44px; border: 0; background: transparent; padding: 0;
+  display: grid; place-items: center; cursor: pointer; color: var(--muted);
+}
+.icon-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.icon-btn.in { color: var(--gold); }
+.hero { display: flex; justify-content: center; }
 .brand { display: flex; justify-content: center; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
 .resume { border: 2px solid var(--gold); gap: 12px; }

@@ -3,7 +3,7 @@
 const sv = {
   'app.title': 'Panoram',
 
-  'home.intro1': 'Lyssna och dra hjulet till rätt år.',
+  'home.intro1': 'Dra åt sidan för att resa i tiden.',
   'home.intro2': 'Rätt år ger 100 poäng – och online får den som svarar snabbt extra. Flest poäng vinner.',
   'home.local': 'Spela på en mobil',
   'home.host': 'Skapa rum',
@@ -52,7 +52,7 @@ const sv = {
   'local.errClips': 'Kunde inte hämta ljudklipp. Kolla internetanslutningen.',
 
   'online.room': 'Rum {code}',
-  'online.yourName': 'Ditt namn',
+  'online.yourName': 'Alias',
   'online.namePlaceholder': 'T.ex. Elvin',
   'online.roomCode': 'Rumskod',
   'online.create': 'Skapa',

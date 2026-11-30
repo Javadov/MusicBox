@@ -8,7 +8,7 @@ import Coin from '../components/icons/Coin.vue'
 import AccountLine from '../components/AccountLine.vue'
 import AuthSheet from '../components/AuthSheet.vue'
 import { initAuth, isGuest, accountsOn } from '../lib/auth'
-import { getMe, reportMatch } from '../lib/account'
+import { getMe, reportMatch, setName } from '../lib/account'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
@@ -252,22 +252,37 @@ watch(
     if (done && st && r) reportMatch(st, r.me, isHost, code.value)
   },
 )
-// Inloggad och namnet är känt → hoppa över "Ditt namn" (värden skapar rummet direkt)
+// Inloggad och aliaset är känt → hoppa över formuläret (värden skapar rummet direkt).
+// Aliaset kan ändras i lobbyn med pennan.
 const editName = ref(false)
 const nameKnown = computed(() => !isGuest.value && !!name.value.trim() && !editName.value)
-const checkingName = ref(accountsOn && !props.resume)
 onMounted(async () => {
   if (!accountsOn || props.resume) return
-  // vänta aldrig länge – utan nät eller konto visas formuläret som vanligt
-  const atMost = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<void>((r) => setTimeout(r, ms))])
-  await atMost(initAuth(), 3000)
-  if (!isGuest.value && !name.value) {
-    // inloggad på en ny enhet: namnet från profilen
-    await atMost(getMe().then((m) => { if (!name.value && m.profile.name) name.value = m.profile.name }).catch(() => {}), 3000)
-  }
-  checkingName.value = false
+  if (isHost && nameKnown.value) return enter()
+  if (isGuest.value || name.value) return
+  // inloggad på en ny enhet utan sparat alias: hämta det från profilen
+  await initAuth()
+  const m = await getMe().catch(() => null)
+  if (!name.value && m?.profile.name) name.value = m.profile.name
   if (isHost && nameKnown.value && !room.value) enter()
 })
+
+// ---------- Byt alias i lobbyn ----------
+const renaming = ref(false)
+const newName = ref('')
+function startRename() {
+  newName.value = me.value?.name ?? name.value
+  renaming.value = true
+}
+function saveRename() {
+  const n = newName.value.trim()
+  renaming.value = false
+  if (!n || !room.value || n === me.value?.name) return
+  room.value.rename(n)
+  name.value = n
+  try { localStorage.setItem('ag-name', n) } catch { /* */ }
+  if (!isGuest.value) setName(n).catch(() => {})
+}
 
 onBeforeUnmount(() => {
   clearInterval(beat)
@@ -286,7 +301,7 @@ onBeforeUnmount(() => {
   <!-- ANSLUT -->
   <template v-if="!room">
     <h2>{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
-    <p v-if="isHost && checkingName" class="center muted">{{ t('online.connecting') }}</p>
+    <p v-if="isHost && nameKnown" class="center muted">{{ t('online.connecting') }}</p>
     <form v-else class="card stack" @submit.prevent="enter">
       <div v-if="nameKnown" class="playing-as">
         <span>{{ t('online.playingAs', { name: name.trim() }) }}</span>
@@ -334,7 +349,13 @@ onBeforeUnmount(() => {
         <h3>{{ t('online.players', { n: room.present.value.length }) }}</h3>
         <ul class="list">
           <li v-for="p in room.present.value" :key="p.id">
-            <strong>{{ p.name }}</strong>
+            <form v-if="p.id === me?.id && renaming" class="rename" @submit.prevent="saveRename">
+              <input v-model="newName" maxlength="16" autofocus :aria-label="t('online.yourName')" @blur="saveRename" />
+            </form>
+            <strong v-else>{{ p.id === me?.id ? me.name : p.name }}</strong>
+            <button v-if="p.id === me?.id && !renaming" class="pen" :aria-label="t('online.change')" @click="startRename">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M14 6l4 4" /></svg>
+            </button>
             <span v-if="p.host" class="tag gold">{{ t('online.host') }}</span>
             <span v-if="p.id === me?.id" class="tag mint">{{ t('common.you') }}</span>
           </li>
@@ -479,6 +500,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.rename { flex: 1; }
+.rename input { min-height: 38px; padding: 4px 10px; font-weight: 800; }
+.pen { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
+.pen svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .playing-as { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; }
 .playing-as .link { background: none; border: 0; color: var(--gold); font: 800 14px Inter, sans-serif; cursor: pointer; padding: 6px 0; }
 .save-card { border: 2px solid var(--gold); gap: 8px; }

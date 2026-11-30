@@ -366,11 +366,11 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     })
     ch.on('presence', { event: 'sync' }, () => {
       const ps = ch.presenceState<{ name: string; host: boolean }>()
-      present.value = Object.entries(ps).map(([id, metas]) => ({
-        id,
-        name: metas[0]?.name ?? '?',
-        host: !!metas[0]?.host,
-      }))
+      // senaste posten gäller (spelaren kan ha bytt alias i lobbyn)
+      present.value = Object.entries(ps).map(([id, metas]) => {
+        const m = metas[metas.length - 1]
+        return { id, name: m?.name ?? '?', host: !!m?.host }
+      })
       if (isHost && state.value?.phase === 'lobby') {
         for (const p of present.value) members.set(p.id, p.name)
         hostLobby()
@@ -511,6 +511,14 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     apply(next)
     persist()
     sendSnapshot()
+  }
+
+  /** Byt alias (i lobbyn): närvaron uppdateras, värden ser det nya namnet direkt. */
+  function rename(n: string) {
+    const name = n.trim().replace(/\s+/g, ' ').slice(0, 16)
+    if (!name || name === me.name) return
+    me.name = name
+    channel.value?.track({ name, host: isHost })
   }
 
   function leave() {
@@ -814,5 +822,6 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     hostReveal,
     hostFinal,
     hostAgain,
+    rename,
   }
 }

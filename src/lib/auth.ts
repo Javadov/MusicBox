@@ -6,7 +6,17 @@ import type { Provider, User } from '@supabase/supabase-js'
 import { supabase } from './room'
 import { locale } from '../i18n'
 
-export const auth = reactive({ ready: false, user: null as User | null })
+/** Sparad session (läses direkt vid start, så att appen vet om man är inloggad innan nätet svarat) */
+function cachedUser(): User | null {
+  try {
+    const url = String(import.meta.env.VITE_SUPABASE_URL ?? import.meta.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+    const ref = new URL(url).hostname.split('.')[0]
+    return (JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) ?? 'null')?.user as User) ?? null
+  } catch {
+    return null
+  }
+}
+export const auth = reactive({ ready: false, user: cachedUser() })
 /** Gäst = inget konto eller ett anonymt konto */
 export const isGuest = computed(() => !auth.user || !!auth.user.is_anonymous)
 export const accountsOn = !!supabase

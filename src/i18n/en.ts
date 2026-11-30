@@ -3,7 +3,7 @@ import type { Messages } from './sv'
 const en: Messages = {
   'app.title': 'Panoram',
 
-  'home.intro1': 'Listen and drag the wheel to the right year.',
+  'home.intro1': 'Swipe sideways to travel through time.',
   'home.intro2': 'The right year gives 100 points – and online, fast answers earn extra. Most points wins.',
   'home.local': 'Play on one phone',
   'home.host': 'Create room',
@@ -52,7 +52,7 @@ const en: Messages = {
   'local.errClips': 'Could not load audio clips. Check your internet connection.',
 
   'online.room': 'Room {code}',
-  'online.yourName': 'Your name',
+  'online.yourName': 'Nickname',
   'online.namePlaceholder': 'e.g. Elvin',
   'online.roomCode': 'Room code',
   'online.create': 'Create',

@@ -3,7 +3,7 @@ import type { Messages } from './sv'
 const az: Messages = {
   'app.title': 'Panoram',
 
-  'home.intro1': 'Dinlə və çarxı düzgün ilə fırlat.',
+  'home.intro1': 'Zamanda səyahət üçün yana sürüşdür.',
   'home.intro2': 'Düzgün il 100 xal qazandırır – onlayn oyunda tez cavab əlavə xal verir. Ən çox xal toplayan qalib gəlir.',
   'home.local': 'Bir telefonda oyna',
   'home.host': 'Otaq yarat',
@@ -52,7 +52,7 @@ const az: Messages = {
   'local.errClips': 'Səs klipləri yüklənmədi. İnternet bağlantını yoxla.',
 
   'online.room': 'Otaq {code}',
-  'online.yourName': 'Adın',
+  'online.yourName': 'Ləqəb',
   'online.namePlaceholder': 'Məs. Elvin',
   'online.roomCode': 'Otaq kodu',
   'online.create': 'Yarat',
