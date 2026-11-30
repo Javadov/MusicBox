@@ -222,11 +222,11 @@ const centerYear = computed(() => MIN_YEAR + Math.round(pos.value))
   position: relative;
 }
 .tick i {
-  display: block; width: 4px; border-radius: 4px; background: rgba(255, 210, 63, .28);
+  display: block; width: 4px; border-radius: 4px; background: rgba(255, 181, 71, .28);
   transition: height .08s linear, background-color .12s;
 }
 .tick.past i { background: var(--gold); }
-.tick.center i { width: 6px; box-shadow: 0 0 12px rgba(255, 210, 63, .6); }
+.tick.center i { width: 6px; box-shadow: 0 0 12px rgba(255, 181, 71, .6); }
 .tick small {
   position: absolute; bottom: 0; font-size: 11px; color: var(--muted); letter-spacing: .02em;
 }

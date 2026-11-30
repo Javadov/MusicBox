@@ -1,20 +1,20 @@
 /*
-VOICE: festligt partyspel, kvällsklubb – kort och peppigt.
-IDEA: en vinylsingel och en jukebox-skala med årtal.
-PICTURE: snurrande vinylskiva med progressring, skivomslaget blir etikett vid avslöjandet.
-COLOUR and TYPE: djup aubergine-lila mark, varm gul skala, rosa accent. Unbounded + Manrope.
+PANORAM – varumärke (V2)
+IDEA: en panoramavy över årtionden – ljudvågsstaplar där den bärnstensgula markören är "ditt år".
+COLOUR: djup bläcklila mark #15112B, ljus text #F3F1FA, bärnsten #FFB547 (på ljus botten #E8930C).
+TYPE: Unbounded (rubriker, ordmärke) + Inter (text).
 LAYOUT: en kolumn för mobil, skivan överst, reglaget i tumzonen längst ner.
 */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Unbounded:wght@600;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Unbounded:wght@600;700;800&display=swap');
 
 :root {
-  --bg: #1b0f3b;
-  --bg2: #2a1757;
-  --card: #2f1b61;
-  --ink: #fff7e8;
-  --muted: #c3b5e6;
-  --gold: #ffd23f;
-  --pink: #ff4f8b;
+  --bg: #15112b;
+  --bg2: #1f1a3d;
+  --card: #251f47;
+  --ink: #f3f1fa;
+  --muted: #a9a3c4;
+  --gold: #ffb547;
+  --pink: #ff5c8a;
   --mint: #5ef2c2;
   --line: rgba(255, 255, 255, 0.12);
   color-scheme: dark;
@@ -22,9 +22,9 @@ LAYOUT: en kolumn för mobil, skivan överst, reglaget i tumzonen längst ner.
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: radial-gradient(120% 70% at 50% 0%, #3b1f7a 0%, var(--bg) 60%) fixed, var(--bg);
+  background: radial-gradient(120% 70% at 50% 0%, #2a2253 0%, var(--bg) 60%) fixed, var(--bg);
   color: var(--ink);
-  font: 16px/1.5 Manrope, system-ui, sans-serif;
+  font: 16px/1.5 Inter, system-ui, sans-serif;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
@@ -56,17 +56,17 @@ p { margin: 0; }
   border-radius: 999px;
   min-height: 54px;
   padding: 0 24px;
-  font: 800 17px/1 Manrope, sans-serif;
-  color: #21103f;
+  font: 800 17px/1 Inter, sans-serif;
+  color: #15112b;
   background: var(--gold);
-  box-shadow: 0 6px 0 #c99a10;
+  box-shadow: 0 6px 0 #e8930c;
   cursor: pointer;
   transition: transform .08s, box-shadow .08s;
   width: 100%;
 }
-.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c99a10; }
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #e8930c; }
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
-.btn.pink { background: var(--pink); color: #fff; box-shadow: 0 6px 0 #b8275b; }
+.btn.pink { background: var(--pink); color: #fff; box-shadow: 0 6px 0 #c23a66; }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .btn.small { min-height: 44px; font-size: 15px; width: auto; box-shadow: none; }
 .btn:focus-visible, input:focus-visible, .chip:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
@@ -84,7 +84,7 @@ input[type=text] {
   border: 2px solid var(--line);
   background: var(--bg2);
   color: var(--ink);
-  font: 600 17px Manrope, sans-serif;
+  font: 600 17px Inter, sans-serif;
   padding: 0 14px;
 }
 input.code { text-transform: uppercase; letter-spacing: .3em; font-family: Unbounded, sans-serif; text-align: center; font-size: 24px; }
@@ -92,20 +92,20 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600;
 
 .chip {
   border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px;
-  background: var(--bg2); color: var(--ink); font: 700 15px Manrope, sans-serif; cursor: pointer;
+  background: var(--bg2); color: var(--ink); font: 700 15px Inter, sans-serif; cursor: pointer;
 }
-.chip.on { background: var(--gold); color: #21103f; }
+.chip.on { background: var(--gold); color: #15112b; }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .list li { display: flex; align-items: center; gap: 12px; background: var(--bg2); border-radius: 14px; padding: 10px 14px; min-height: 52px; }
 .list .pts { margin-left: auto; font-family: Unbounded, sans-serif; font-size: 18px; white-space: nowrap; }
 .place { font-family: Unbounded, sans-serif; width: 26px; color: var(--muted); }
 .tag { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: var(--pink); color: #fff; }
-.tag.gold { background: var(--gold); color: #21103f; }
+.tag.gold { background: var(--gold); color: #15112b; }
 .tag.mint { background: var(--mint); color: #08302a; }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.topbar .back { background: none; border: 0; color: var(--muted); font: 700 15px Manrope; min-height: 44px; padding: 0; cursor: pointer; }
+.topbar .back { background: none; border: 0; color: var(--muted); font: 700 15px Inter; min-height: 44px; padding: 0; cursor: pointer; }
 .big-year { font-family: Unbounded, sans-serif; font-size: clamp(56px, 20vw, 84px); line-height: 1; color: var(--gold); letter-spacing: -.02em; }
 .film { margin: 0; font-weight: 700; color: var(--gold); font-size: 15px; }
 .error { background: #5a1530; border-radius: 14px; padding: 12px 14px; }

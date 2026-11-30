@@ -60,10 +60,10 @@ watch(
   position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%);
   z-index: 20; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px);
   padding: 8px 8px 8px 16px; border-radius: 999px; white-space: nowrap;
-  background: rgba(20, 10, 45, .94); color: var(--ink); font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  background: rgba(21, 17, 43, .94); color: var(--ink); font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4);
 }
 .update-btn {
   border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer;
-  background: var(--gold); color: #1b0f3b; font: 800 13px Manrope, sans-serif;
+  background: var(--gold); color: #15112b; font: 800 13px Inter, sans-serif;
 }
 </style>

@@ -436,15 +436,15 @@ onBeforeUnmount(() => {
 <style scoped>
 .outdated {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
-  background: rgba(255, 79, 139, .15); border: 1.5px solid var(--pink); font-size: 14px;
+  background: rgba(255, 92, 138, .15); border: 1.5px solid var(--pink); font-size: 14px;
 }
 .outdated .btn { flex: none; width: auto; min-height: 38px; }
 /* Tokens – enkelt och lugnt: ett mynt, två små knappar */
 .token-bar { display: flex; align-items: center; gap: 8px; }
-.coins { display: inline-flex; align-items: center; gap: 6px; font: 800 15px Manrope, sans-serif; color: var(--gold); margin-right: auto; }
+.coins { display: inline-flex; align-items: center; gap: 6px; font: 800 15px Inter, sans-serif; color: var(--gold); margin-right: auto; }
 .tok {
   display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 6px; border-radius: 999px;
-  border: 1.5px solid var(--line); background: transparent; color: var(--ink); font: 700 14px Manrope, sans-serif; cursor: pointer;
+  border: 1.5px solid var(--line); background: transparent; color: var(--ink); font: 700 14px Inter, sans-serif; cursor: pointer;
 }
 .tok:active { background: var(--bg2); }
 .tok:disabled { opacity: .4; cursor: default; }
@@ -452,17 +452,17 @@ onBeforeUnmount(() => {
 .tok.undo { align-self: center; gap: 6px; }
 .ic {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px;
-  background: var(--gold); color: #1b0f3b; font: 800 11px Manrope, sans-serif;
+  background: var(--gold); color: #15112b; font: 800 11px Inter, sans-serif;
 }
 .token-note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--gold); font-weight: 700; font-size: 15px; }
 .x2 { color: var(--gold); font-weight: 800; }
 .standings-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: -6px; }
 .standings-head .coins { margin-right: 0; flex: none; }
-.last-peek { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 210, 63, .08); }
+.last-peek { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 181, 71, .08); }
 .toast {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; z-index: 10; max-width: calc(100% - 32px);
-  padding: 10px 16px; border-radius: 999px; background: rgba(20, 10, 45, .92); color: var(--ink);
+  padding: 10px 16px; border-radius: 999px; background: rgba(21, 17, 43, .92); color: var(--ink);
   font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); white-space: nowrap;
 }
 .toast .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: pulse 1s ease-in-out infinite; }

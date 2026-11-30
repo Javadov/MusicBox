@@ -20,7 +20,7 @@ export default defineConfig({
         target: 'https://itunes.apple.com',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api\/itunes/, '/search') + '&media=music&entity=song&limit=15',
-        headers: { 'user-agent': 'MusicBox/1.0' },
+        headers: { 'user-agent': 'Panoram/1.0' },
       },
     },
   },
@@ -29,20 +29,20 @@ export default defineConfig({
     VitePWA({
       // App.vue bestämmer när den nya versionen tas i bruk (aldrig mitt i ett spel)
       registerType: 'prompt',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Gissa året',
-        short_name: 'Gissa året',
+        name: 'Panoram',
+        short_name: 'Panoram',
         description: 'Lyssna 10 sekunder och gissa vilket år låten kom ut.',
         lang: 'sv',
-        theme_color: '#1b0f3b',
-        background_color: '#1b0f3b',
+        theme_color: '#15112b',
+        background_color: '#15112b',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

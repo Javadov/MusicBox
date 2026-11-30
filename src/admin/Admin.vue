@@ -155,7 +155,7 @@ const short = (d: Record<string, unknown>) =>
     <template v-else>
       <header class="top">
         <div>
-          <h1>Gissa året · Admin</h1>
+          <h1>Panoram · Admin</h1>
           <p class="muted small">Uppdateras var 15:e sekund<span v-if="data"> · senast {{ time(data.now) }}</span><span v-if="loading"> · hämtar…</span></p>
         </div>
         <div class="range">
@@ -264,9 +264,9 @@ const short = (d: Record<string, unknown>) =>
 <style scoped>
 .admin { max-width: 1200px; margin: 0 auto; padding: 24px 16px 60px; display: flex; flex-direction: column; gap: 16px; }
 h1 { font: 800 22px Unbounded, sans-serif; margin: 0; }
-h2 { font: 800 15px Manrope, sans-serif; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+h2 { font: 800 15px Inter, sans-serif; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
 .login { max-width: 360px; margin: 15vh auto 0; }
-.login input { width: 100%; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg2); color: var(--ink); padding: 0 14px; font: 600 16px Manrope; }
+.login input { width: 100%; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg2); color: var(--ink); padding: 0 14px; font: 600 16px Inter; }
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .top p { margin: 4px 0 0; }
 .range { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -310,6 +310,6 @@ td.warn { color: var(--pink); font-weight: 700; }
 .tip {
   position: absolute; bottom: calc(100% - 20px); left: 50%; transform: translateX(-50%); z-index: 2;
   display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; white-space: nowrap;
-  background: #120a2a; border: 1px solid var(--line); font-size: 12px; pointer-events: none;
+  background: #0f0c20; border: 1px solid var(--line); font-size: 12px; pointer-events: none;
 }
 </style>

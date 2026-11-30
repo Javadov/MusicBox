@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import Vinyl from '../components/Vinyl.vue'
+import Logo from '../components/Logo.vue'
 import LangSelect from '../components/LangSelect.vue'
 import InstallPrompt from '../components/InstallPrompt.vue'
 import { supabase } from '../lib/room'
@@ -27,7 +28,7 @@ function forget() {
 <template>
   <div class="lang-row"><LangSelect /></div>
   <header class="stack center hero">
-    <h1>{{ t('app.title') }}</h1>
+    <h1 class="brand"><Logo :size="46" /></h1>
     <p class="muted">{{ t('home.intro1') }}<br /></p>
   </header>
 
@@ -57,7 +58,9 @@ function forget() {
 
 <style scoped>
 .lang-row { display: flex; justify-content: flex-end; }
-.hero { padding-top: 4px; gap: 10px; }
+.hero { padding-top: 4px; gap: 12px; align-items: center; }
+.brand { display: flex; justify-content: center; }
+.brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
 .resume { border: 2px solid var(--gold); gap: 12px; }
 /* Två knappar sida vid sida: "Gå tillbaka" lite bredare, texten bryts aldrig */
 .resume-actions { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }

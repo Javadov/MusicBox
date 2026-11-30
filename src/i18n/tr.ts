@@ -1,7 +1,7 @@
 import type { Messages } from './sv'
 
 const tr: Messages = {
-  'app.title': 'Yılı Tahmin Et',
+  'app.title': 'Panoram',
 
   'home.intro1': 'Dinle ve çarkı doğru yıla çevir.',
   'home.intro2': 'Doğru yıl 100 puan kazandırır – online oyunda hızlı cevap ekstra puan getirir. En çok puanı alan kazanır.',

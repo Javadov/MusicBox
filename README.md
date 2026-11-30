@@ -1,4 +1,4 @@
-# Gissa året 🎵
+# Panoram
 
 Mobilspel (PWA): lyssna 10 sekunder på en låt och dra skalan till det år du tror att den kom ut.
 Rätt år = 100 poäng, 10 poäng mindre per år fel. Online ger snabba svar upp till 50 bonuspoäng. **Flest poäng vinner.**

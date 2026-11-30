@@ -22,7 +22,7 @@ select {
   -webkit-appearance: none; appearance: none; cursor: pointer;
   min-height: 40px; padding: 0 34px 0 12px; border-radius: 999px;
   border: 2px solid var(--line); background: var(--bg2); color: var(--ink);
-  font: 700 15px Manrope, sans-serif;
+  font: 700 15px Inter, sans-serif;
 }
 select:focus-visible { outline: none; border-color: var(--gold); }
 option { background: var(--bg2); color: var(--ink); }

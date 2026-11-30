@@ -1,7 +1,7 @@
 // Grundspråk: alla nycklar finns här. Övriga språk måste ha exakt samma nycklar (TypeScript kontrollerar).
 // {namn} byts ut mot värden, t.ex. t('common.songOf', { n: 3, total: 10 }).
 const sv = {
-  'app.title': 'Gissa året',
+  'app.title': 'Panoram',
 
   'home.intro1': 'Lyssna och dra hjulet till rätt år.',
   'home.intro2': 'Rätt år ger 100 poäng – och online får den som svarar snabbt extra. Flest poäng vinner.',

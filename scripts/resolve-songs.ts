@@ -38,7 +38,7 @@ async function search(term: string, country: string): Promise<ItunesResult[]> {
     await sleep(DELAY)
     requests++
     try {
-      const res = await fetch(url, { headers: { 'user-agent': 'MusicBox/1.0', accept: 'application/json' } })
+      const res = await fetch(url, { headers: { 'user-agent': 'Panoram/1.0', accept: 'application/json' } })
       if (res.status === 429 || res.status === 403 || res.status >= 500) {
         const wait = Math.min(300_000, 60_000 * (attempt + 1))
         console.log(`  … ${res.status} från iTunes, väntar ${wait / 1000} s`)

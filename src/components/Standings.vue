@@ -54,7 +54,7 @@ li.me { box-shadow: inset 0 0 0 2px var(--mint); border-radius: 12px; }
 .dots { flex: 1; letter-spacing: .25em; color: var(--muted); filter: blur(.4px); }
 .lock {
   margin-left: auto; width: 36px; height: 32px; border-radius: 999px; border: 0; cursor: pointer;
-  display: grid; place-items: center; background: var(--gold); color: #1b0f3b;
+  display: grid; place-items: center; background: var(--gold); color: #15112b;
 }
 .lock:active { transform: scale(.94); }
 .lock:disabled { background: transparent; color: var(--muted); opacity: .5; cursor: default; }

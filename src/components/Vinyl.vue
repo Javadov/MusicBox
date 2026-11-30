@@ -25,17 +25,17 @@ const dash = computed(() => C * (1 - Math.min(1, Math.max(0, props.progress ?? 0
       <ellipse cx="130" cy="246" rx="84" ry="8" fill="#000" opacity=".35" />
       <circle cx="130" cy="130" :r="R" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8" />
       <circle
-        cx="130" cy="130" :r="R" fill="none" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"
+        cx="130" cy="130" :r="R" fill="none" stroke="#ffb547" stroke-width="8" stroke-linecap="round"
         :stroke-dasharray="C" :stroke-dashoffset="dash" transform="rotate(-90 130 130)" class="ring"
       />
       <g class="spin">
         <circle cx="130" cy="130" r="106" fill="url(#disc)" />
         <circle v-for="r in [96, 88, 80, 72, 64, 56]" :key="r" cx="130" cy="130" :r="r" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1" />
         <circle cx="130" cy="130" r="106" fill="url(#shine)" />
-        <circle cx="130" cy="130" r="44" fill="#ff4f8b" />
+        <circle cx="130" cy="130" r="44" fill="#ff5c8a" />
         <image v-if="artwork" :href="artwork" x="86" y="86" width="88" height="88" clip-path="url(#lbl)" preserveAspectRatio="xMidYMid slice" />
-        <circle v-else cx="130" cy="130" r="34" fill="none" stroke="#ffd23f" stroke-width="2" opacity=".7" />
-        <circle cx="130" cy="130" r="5" fill="#1b0f3b" />
+        <circle v-else cx="130" cy="130" r="34" fill="none" stroke="#ffb547" stroke-width="2" opacity=".7" />
+        <circle cx="130" cy="130" r="5" fill="#15112b" />
       </g>
     </svg>
     <div v-if="label" class="label">{{ label }}</div>

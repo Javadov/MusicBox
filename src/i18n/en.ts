@@ -1,7 +1,7 @@
 import type { Messages } from './sv'
 
 const en: Messages = {
-  'app.title': 'Guess the Year',
+  'app.title': 'Panoram',
 
   'home.intro1': 'Listen and drag the wheel to the right year.',
   'home.intro2': 'The right year gives 100 points – and online, fast answers earn extra. Most points wins.',

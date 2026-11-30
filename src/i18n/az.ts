@@ -1,7 +1,7 @@
 import type { Messages } from './sv'
 
 const az: Messages = {
-  'app.title': 'İli Təxmin Et',
+  'app.title': 'Panoram',
 
   'home.intro1': 'Dinlə və çarxı düzgün ilə fırlat.',
   'home.intro2': 'Düzgün il 100 xal qazandırır – onlayn oyunda tez cavab əlavə xal verir. Ən çox xal toplayan qalib gəlir.',

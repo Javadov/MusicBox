@@ -52,7 +52,7 @@ select {
   width: 100%; min-height: 52px; padding: 0 44px 0 14px;
   border-radius: 14px; border: 2px solid var(--line);
   background: var(--bg2); color: var(--ink);
-  font: 700 17px Manrope, sans-serif; cursor: pointer;
+  font: 700 17px Inter, sans-serif; cursor: pointer;
 }
 select:focus-visible { outline: none; border-color: var(--gold); }
 option { background: var(--bg2); color: var(--ink); }
