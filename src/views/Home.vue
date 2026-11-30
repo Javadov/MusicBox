@@ -10,6 +10,8 @@ import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join']; resume: [session: Session] }>()
 const online = !!supabase
+/** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
+const SHOW_LOCAL = false
 
 /** Ett onlinespel som inte avslutades (appen kraschade eller stängdes) */
 const active = ref(online ? loadSession() : null)
@@ -49,8 +51,9 @@ function forget() {
   <Vinyl playing :progress="0.72" />
   <div class="spacer" />
   <div class="stack">
-    <button id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-    <button id="btn-host" class="btn pink" :disabled="!online" @click="$emit('go', 'host')">{{ t('home.host') }}</button>
+    <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
+    <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
+    <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="$emit('go', 'host')">{{ t('home.host') }}</button>
     <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
     <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
   </div>
