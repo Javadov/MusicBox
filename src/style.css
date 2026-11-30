@@ -22,11 +22,16 @@ LAYOUT: en kolumn för mobil, skivan överst, reglaget i tumzonen längst ner.
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overscroll-behavior: none; }
 body {
-  background: radial-gradient(120% 70% at 50% 0%, #2a2253 0%, var(--bg) 60%) fixed, var(--bg);
+  background: var(--bg);
   color: var(--ink);
   font: 16px/1.5 Inter, system-ui, sans-serif;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+}
+/* Bakgrundens ljusskimmer som ett eget fast lager (background-attachment: fixed ritas fel på iPhone) */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 0%, #2a2253 0%, var(--bg) 60%);
 }
 #app {
   max-width: 520px;

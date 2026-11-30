@@ -43,6 +43,7 @@ export interface BoardRow { user_id: string; name: string | null; avatar?: strin
 export const getMe = () => call<Me>('/api/me')
 export const setName = (name: string) => call<{ name: string }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'name', name }) })
 export const setAvatar = (avatar: string) => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'avatar', avatar }) })
+export const setCode = (code: string) => call<{ code: string }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'code', code }) })
 export const follow = (code: string) => call<{ name: string | null }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'follow', code }) })
 export const unfollow = (id: string) => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'unfollow', id }) })
 export const deleteAccount = () => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'delete' }) })

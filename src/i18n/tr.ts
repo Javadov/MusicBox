@@ -292,5 +292,10 @@ const tr: Messages = {
   'profile.teamPlace': '{team} · {n}.',
   'ach.team_win': 'Takım oyuncusu',
   'ach.team_win.d': 'Takım modunda bir maç kazan',
+  'profile.codeRules': '3–16 karakter: harf, rakam ve _',
+  'profile.codeTaken': 'Bu arkadaş kodu alınmış – başka dene.',
+  'account.playNow': 'Yeni e-posta mı? Oynamaya devam et – puanların kaydedilir, kodu girince hesabına geçer.',
+  'account.keepPlaying': 'Oynamaya devam',
+  'account.pendingLine': 'E-postanı onayla',
 }
 export default tr

@@ -77,6 +77,11 @@ function otherEmail() {
           <button class="link" :disabled="busy" @click="mail">{{ t('account.resend') }}</button>
           <button class="link" @click="otherEmail">{{ t('account.otherEmail') }}</button>
         </div>
+        <!-- Ny e-post (läggs till på gästkontot): man kan spela vidare och skriva in koden senare -->
+        <template v-if="pending.value.type === 'email_change'">
+          <p class="muted small">{{ t('account.playNow') }}</p>
+          <button class="btn ghost" @click="emit('close')">{{ t('account.keepPlaying') }}</button>
+        </template>
       </template>
       <template v-else>
         <button v-for="p in providers" :key="p" class="btn provider" :class="p" :disabled="busy" @click="oauth(p)">
@@ -91,7 +96,7 @@ function otherEmail() {
         </form>
       </template>
       <p v-if="error" class="error small">{{ t('account.error') }}</p>
-      <button class="btn ghost" @click="emit('close')">{{ t('account.later') }}</button>
+      <button v-if="!(pending.value?.type === 'email_change' && !done)" class="btn ghost" @click="emit('close')">{{ t('account.later') }}</button>
     </div>
   </div>
 </template>

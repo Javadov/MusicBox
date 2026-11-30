@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Raden under "Ditt namn": frivillig inloggning för gäster, eller vem man är inloggad som.
 import { computed, ref } from 'vue'
-import { accountsOn, auth, isGuest } from '../lib/auth'
+import { accountsOn, auth, isGuest, pending } from '../lib/auth'
 import { t } from '../i18n'
 import AuthSheet from './AuthSheet.vue'
 
@@ -11,8 +11,12 @@ const who = computed(() => auth.user?.email ?? (auth.user?.user_metadata?.full_n
 </script>
 
 <template>
-  <div v-if="accountsOn && auth.ready" class="acct">
-    <template v-if="isGuest">
+  <div v-if="accountsOn" class="acct">
+    <template v-if="isGuest && pending.value">
+      <span class="muted">✉️ {{ t('account.pendingLine') }}</span>
+      <button type="button" class="link" @click="open = true">{{ t('account.enterCode') }} →</button>
+    </template>
+    <template v-else-if="isGuest">
       <span class="muted">☆ {{ t('account.saveLine') }}</span>
       <button type="button" class="link" @click="open = true">{{ t('account.login') }} →</button>
     </template>

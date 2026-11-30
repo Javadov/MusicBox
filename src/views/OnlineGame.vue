@@ -5,7 +5,7 @@ import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
 import FinalResults from '../components/FinalResults.vue'
 import Coin from '../components/icons/Coin.vue'
-import Logo from '../components/Logo.vue'
+import Loader from '../components/Loader.vue'
 import Avatar from '../components/Avatar.vue'
 import AvatarPicker from '../components/AvatarPicker.vue'
 import TeamStandings from '../components/TeamStandings.vue'
@@ -292,13 +292,6 @@ const nameKnown = computed(() => !isGuest.value && !!name.value.trim() && !editN
 const connectingView = computed(() =>
   (!room.value && isHost && nameKnown.value) || (!!room.value && !room.value.error.value && (!room.value.connected.value || !s.value)),
 )
-const slow = ref(false)
-let slowTimer: ReturnType<typeof setTimeout> | undefined
-watch(connectingView, (c) => {
-  clearTimeout(slowTimer)
-  slow.value = false
-  if (c) slowTimer = setTimeout(() => (slow.value = true), 6000)
-}, { immediate: true })
 onMounted(async () => {
   if (!accountsOn || props.resume) return
   if (isHost && nameKnown.value) return enter()
@@ -336,11 +329,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Ansluter: en lugn helskärm med animation (ingen topprad) – "Avbryt" dyker upp om det dröjer -->
-  <div v-if="connectingView" class="connecting" role="status">
-    <div class="pulse"><Logo :size="88" :wordmark="false" /></div>
-    <p class="muted">{{ t('online.connecting') }}</p>
-    <button v-if="slow" class="link cancel" @click="exitGame()">{{ t('common.cancel') }}</button>
-  </div>
+  <Loader v-if="connectingView" :text="t('online.connecting')" :cancel-after="6000" @cancel="exitGame()" />
   <div v-else class="topbar">
     <button class="back" @click="exitGame()">{{ t('common.leave') }}</button>
     <span v-if="s && s.round && s.phase !== 'final'" class="muted small">{{ t('common.songOf', { n: s.round, total: s.total }) }}</span>
@@ -582,13 +571,6 @@ onBeforeUnmount(() => {
 .av-mini { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold); }
 .my-team { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--c); margin: -6px 0 0; }
 .my-team .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.connecting {
-  position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-}
-.connecting .pulse { animation: pulse 1.6s ease-in-out infinite; }
-.connecting .cancel { background: none; border: 0; color: var(--muted); font: 700 15px Inter, sans-serif; cursor: pointer; padding: 10px; }
-@keyframes pulse { 50% { transform: scale(1.08); opacity: .75; } }
-@media (prefers-reduced-motion: reduce) { .connecting .pulse { animation: none; } }
 .rename { flex: 1; }
 .rename input { min-height: 38px; padding: 4px 10px; font-weight: 800; }
 .pen { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--muted); display: grid; place-items: center; }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AuthSheet from '../components/AuthSheet.vue'
+import Loader from '../components/Loader.vue'
 import Avatar from '../components/Avatar.vue'
 import AvatarPicker from '../components/AvatarPicker.vue'
 import { loadAvatar, saveAvatar } from '../lib/avatar'
 import { TEAM_HEX } from '../lib/teams'
 import type { TeamColor } from '../lib/game'
 import { accountsOn, auth, initAuth, isGuest, pending, signOut } from '../lib/auth'
-import { deleteAccount, follow, getBoard, getMe, setAvatar, setName, unfollow, type BoardRow, type Me } from '../lib/account'
+import { deleteAccount, follow, getBoard, getMe, setAvatar, setCode, setName, unfollow, type BoardRow, type Me } from '../lib/account'
 import { achievements, summarize } from '../lib/stats'
 import { getList } from '../lib/songs'
 import { listName, locale, t, type MessageKey } from '../i18n'
@@ -77,8 +78,8 @@ watch([tab, scope], () => { if (tab.value === 'board') loadBoard() })
 const friendCode = ref('')
 const friendMsg = ref('')
 async function addFriend() {
-  const code = friendCode.value.trim().toUpperCase()
-  if (code.length < 4) return
+  const code = friendCode.value.trim().replace(/^@/, '').toUpperCase()
+  if (code.length < 3) return
   try {
     const r = await follow(code)
     friendMsg.value = t('profile.friendAdded', { name: r.name ?? code })
@@ -92,11 +93,37 @@ async function removeFriend(id: string) {
   await unfollow(id).catch(() => {})
   if (me.value) me.value.friends = me.value.friends.filter((f) => f.id !== id)
 }
+// ---------- Egen vänkod (användarnamn) ----------
+const editingCode = ref(false)
+const codeInput = ref('')
+const codeMsg = ref('')
+/** Visas som @namn (lagras med versaler, jämförs utan skillnad på stora/små bokstäver) */
+const handle = (c: string | null | undefined) => (c ? '@' + c.toLowerCase() : '–')
+function startCode() {
+  codeInput.value = (me.value?.profile.code ?? '').toLowerCase()
+  codeMsg.value = ''
+  editingCode.value = true
+}
+async function saveCode() {
+  const c = codeInput.value.trim().replace(/^@/, '')
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(c)) {
+    codeMsg.value = t('profile.codeRules')
+    return
+  }
+  try {
+    const r = await setCode(c)
+    if (me.value) me.value.profile.code = r.code
+    editingCode.value = false
+    codeMsg.value = ''
+  } catch (e) {
+    codeMsg.value = t((e as Error).message === 'taken' ? 'profile.codeTaken' : 'profile.loadError')
+  }
+}
 const copied = ref(false)
 async function shareCode() {
   const code = me.value?.profile.code
   if (!code) return
-  const text = t('profile.shareText', { code })
+  const text = t('profile.shareText', { code: handle(code) })
   try {
     if (navigator.share) await navigator.share({ text })
     else {
@@ -147,10 +174,11 @@ const stats = computed(() => {
 </script>
 
 <template>
-  <div class="topbar"><button class="back" @click="emit('exit')">{{ t('common.exit') }}</button></div>
+  <Loader v-if="accountsOn && loading && !me" :cancel-after="8000" @cancel="emit('exit')" />
+  <div v-else class="topbar"><button class="back" @click="emit('exit')">{{ t('common.exit') }}</button></div>
 
   <p v-if="!accountsOn" class="muted center">{{ t('profile.unavailable') }}</p>
-  <p v-else-if="loading && !me" class="muted center">…</p>
+  <template v-else-if="loading && !me" />
   <p v-else-if="failed" class="error">{{ t('profile.loadError') }}</p>
 
   <template v-else-if="me">
@@ -227,7 +255,7 @@ const stats = computed(() => {
         <button class="chip" :class="{ on: scope === 'friends' }" @click="scope = 'friends'">{{ t('profile.friendsBoard') }}</button>
       </div>
       <p v-if="isGuest && scope === 'week'" class="muted small">{{ t('profile.boardGuest') }}</p>
-      <p v-if="board === null" class="muted center">…</p>
+      <Loader v-if="board === null" inline />
       <p v-else-if="!board.length" class="muted center">{{ t('profile.boardEmpty') }}</p>
       <ol v-else class="list">
         <li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.me }">
@@ -246,14 +274,22 @@ const stats = computed(() => {
     <section v-else class="stack">
       <div class="card stack code-card">
         <span class="muted small">{{ t('profile.yourCode') }}</span>
-        <div class="row">
-          <strong class="code grow">{{ me.profile.code ?? '–' }}</strong>
+        <form v-if="editingCode" class="row code-edit" @submit.prevent="saveCode">
+          <span class="at">@</span>
+          <input v-model="codeInput" class="grow" maxlength="16" autocapitalize="none" autocorrect="off" spellcheck="false" :aria-label="t('profile.yourCode')" />
+          <button class="chip on">{{ t('profile.save') }}</button>
+        </form>
+        <div v-else class="row">
+          <strong class="code grow">{{ handle(me.profile.code) }}</strong>
+          <button class="pen-btn" :aria-label="t('online.change')" @click="startCode">✎</button>
           <button class="chip on" @click="shareCode">{{ copied ? t('profile.copied') : t('profile.share') }}</button>
         </div>
+        <p v-if="codeMsg" class="small error-text">{{ codeMsg }}</p>
+        <p v-else-if="editingCode" class="muted small">{{ t('profile.codeRules') }}</p>
       </div>
       <form class="row" @submit.prevent="addFriend">
-        <input v-model="friendCode" class="grow code-input" maxlength="6" autocapitalize="characters" autocomplete="off" :placeholder="t('profile.friendCode')" :aria-label="t('profile.friendCode')" />
-        <button class="btn add" :disabled="friendCode.trim().length < 4">{{ t('profile.add') }}</button>
+        <input v-model="friendCode" class="grow code-input" maxlength="17" autocapitalize="none" autocomplete="off" :placeholder="t('profile.friendCode')" :aria-label="t('profile.friendCode')" />
+        <button class="btn add" :disabled="friendCode.trim().replace(/^@/, '').length < 3">{{ t('profile.add') }}</button>
       </form>
       <p v-if="friendMsg" class="small">{{ friendMsg }}</p>
       <p v-if="!me.friends.length" class="muted center">{{ t('profile.noFriends') }}</p>
@@ -313,8 +349,12 @@ const stats = computed(() => {
 .badges li.done .icon { filter: none; }
 .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--gold); }
-.code { font: 800 26px Unbounded, sans-serif; letter-spacing: .12em; color: var(--gold); }
-.code-input { text-transform: uppercase; letter-spacing: .12em; font-weight: 800; }
+.code { font: 800 22px Unbounded, sans-serif; color: var(--gold); overflow: hidden; text-overflow: ellipsis; }
+.pen-btn { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 6px; }
+.code-edit { flex-wrap: nowrap; }
+.code-edit .at { font: 800 22px Unbounded, sans-serif; color: var(--gold); }
+.error-text { color: var(--pink); }
+.code-input { font-weight: 800; }
 .add { min-height: 52px; padding: 0 18px; width: auto; flex: none; }
 .account-actions { flex-wrap: nowrap; }
 .danger { background: none; border: 0; color: var(--pink); font: 700 14px Inter, sans-serif; cursor: pointer; padding: 12px; }

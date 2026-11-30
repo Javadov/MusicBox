@@ -291,6 +291,11 @@ const sv = {
   'profile.teamPlace': '{team} · plats {n}',
   'ach.team_win': 'Lagkamrat',
   'ach.team_win.d': 'Vinn en match i lagläge',
+  'profile.codeRules': '3–16 tecken: bokstäver, siffror och _',
+  'profile.codeTaken': 'Den vänkoden är redan tagen – prova en annan.',
+  'account.playNow': 'Ny e-post? Spela vidare direkt – dina poäng sparas och följer med när du skrivit in koden.',
+  'account.keepPlaying': 'Spela vidare',
+  'account.pendingLine': 'Bekräfta din e-post',
 }
 
 export type MessageKey = keyof typeof sv

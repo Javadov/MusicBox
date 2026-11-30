@@ -61,8 +61,16 @@ export async function POST(request) {
       await client.from('profiles').update({ avatar }).eq('id', user.id)
       return json({ ok: true, avatar })
     }
+    case 'code': {
+      // Egen vänkod (som ett användarnamn): 3–16 tecken, bokstäver, siffror och _
+      const code = typeof body.code === 'string' ? body.code.trim().replace(/^@/, '').toUpperCase() : ''
+      if (!/^[A-Z0-9_]{3,16}$/.test(code)) return json({ error: 'bad_code' }, 400)
+      const { error: e } = await client.from('profiles').update({ friend_code: code }).eq('id', user.id)
+      if (e) return json({ error: e.code === '23505' ? 'taken' : e.message }, e.code === '23505' ? 409 : 500)
+      return json({ ok: true, code })
+    }
     case 'follow': {
-      const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''
+      const code = typeof body.code === 'string' ? body.code.trim().replace(/^@/, '').toUpperCase() : ''
       const { data: friend } = await client.from('profiles').select('id, name').eq('friend_code', code).maybeSingle()
       if (!friend) return json({ error: 'not_found' }, 404)
       if (friend.id === user.id) return json({ error: 'self' }, 400)

@@ -291,5 +291,10 @@ const en: Messages = {
   'profile.teamPlace': '{team} · place {n}',
   'ach.team_win': 'Team player',
   'ach.team_win.d': 'Win a game in team mode',
+  'profile.codeRules': '3–16 characters: letters, digits and _',
+  'profile.codeTaken': 'That friend code is taken – try another.',
+  'account.playNow': 'New email? Keep playing – your points are saved and carry over once you enter the code.',
+  'account.keepPlaying': 'Keep playing',
+  'account.pendingLine': 'Confirm your email',
 }
 export default en

@@ -292,5 +292,10 @@ const az: Messages = {
   'profile.teamPlace': '{team} · {n}-ci yer',
   'ach.team_win': 'Komanda oyunçusu',
   'ach.team_win.d': 'Komanda rejimində bir oyun qazan',
+  'profile.codeRules': '3–16 simvol: hərf, rəqəm və _',
+  'profile.codeTaken': 'Bu dost kodu artıq götürülüb – başqasını yoxla.',
+  'account.playNow': 'Yeni e-poçt? Oynamağa davam et – xalların saxlanılır, kodu yazanda hesabına keçir.',
+  'account.keepPlaying': 'Oynamağa davam',
+  'account.pendingLine': 'E-poçtunu təsdiqlə',
 }
 export default az
