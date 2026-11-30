@@ -5,6 +5,10 @@ import YearSlider from '../components/YearSlider.vue'
 import Standings from '../components/Standings.vue'
 import FinalResults from '../components/FinalResults.vue'
 import Coin from '../components/icons/Coin.vue'
+import AccountLine from '../components/AccountLine.vue'
+import AuthSheet from '../components/AuthSheet.vue'
+import { initAuth, isGuest, accountsOn } from '../lib/auth'
+import { getMe, reportMatch } from '../lib/account'
 import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
@@ -18,7 +22,7 @@ import { useNow } from '../lib/useNow'
 import { clearSession, saveSession, touchSession, type Session } from '../lib/session'
 
 const props = defineProps<{ mode: 'host' | 'join'; resume?: Session | null }>()
-const emit = defineEmits<{ exit: [] }>()
+const emit = defineEmits<{ exit: []; profile: [] }>()
 const isHost = props.mode === 'host'
 
 let savedName = ''
@@ -151,6 +155,7 @@ watch(
 
 const s = computed(() => room.value?.state.value ?? null)
 const me = computed(() => room.value?.me)
+const loginOpen = ref(false)
 const inGame = computed(() => !!s.value?.players.some((p) => p.id === me.value?.id))
 const elapsed = computed(() => (room.value ? now.value - room.value.startAt.value : 0))
 const countdown = computed(() => Math.ceil(-elapsed.value / 1000))
@@ -238,6 +243,26 @@ function heartbeat() {
 const beat = setInterval(heartbeat, 30_000)
 watch(() => s.value?.phase, heartbeat)
 
+// Matchen sparas i historiken när slutresultatet visas (gäster också – via det anonyma kontot)
+watch(
+  () => s.value?.phase === 'final' && s.value.matchId,
+  (done) => {
+    const st = s.value
+    const r = room.value
+    if (done && st && r) reportMatch(st, r.me, isHost, code.value)
+  },
+)
+// Inloggad på en ny enhet: fyll i namnet från profilen
+onMounted(async () => {
+  if (name.value || !accountsOn) return
+  await initAuth()
+  if (isGuest.value) return
+  try {
+    const m = await getMe()
+    if (!name.value && m.profile.name) name.value = m.profile.name
+  } catch { /* */ }
+})
+
 onBeforeUnmount(() => {
   clearInterval(beat)
   stopClip()
@@ -259,6 +284,7 @@ onBeforeUnmount(() => {
       <label class="field">{{ t('online.yourName') }}
         <input id="name" v-model="name" type="text" maxlength="16" autocomplete="nickname" :placeholder="t('online.namePlaceholder')" />
       </label>
+      <AccountLine @profile="emit('profile')" />
       <label v-if="!isHost" class="field">{{ t('online.roomCode') }}
         <input id="code" v-model="code" type="text" class="code" :maxlength="CODE_LENGTH" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="1234" @input="code = code.replace(/\D/g, '')" />
       </label>
@@ -426,6 +452,12 @@ onBeforeUnmount(() => {
     <!-- SLUT -->
     <template v-else-if="s.phase === 'final'">
       <FinalResults :players="s.players" :totals="s.totals" :me-id="me?.id" :sound="hearsAudio" />
+      <section v-if="accountsOn && isGuest && inGame && me" class="card stack save-card">
+        <strong>{{ t('account.finalPrompt', { n: s.totals[me.id] ?? 0 }) }}</strong>
+        <p class="muted small">{{ t('account.finalPromptText') }}</p>
+        <button class="btn" @click="loginOpen = true">{{ t('account.login') }}</button>
+      </section>
+      <AuthSheet v-if="loginOpen" @close="loginOpen = false" />
       <p class="muted small center">{{ t('online.finalNote') }}</p>
       <button v-if="isHost" class="btn" @click="room.hostAgain()">{{ t('online.again') }}</button>
       <button class="btn ghost" @click="exitGame()">{{ t('common.toStart') }}</button>
@@ -434,6 +466,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.save-card { border: 2px solid var(--gold); gap: 8px; }
 .outdated {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
   background: rgba(255, 92, 138, .15); border: 1.5px solid var(--pink); font-size: 14px;

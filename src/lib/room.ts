@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import { decadeHint, drawSongs, points, rank, speedBonus, speedFactor, tokensFor } from './game'
+import { decadeHint, drawSongs, points, rank, speedBonus, speedFactor, tokensFor, yearDiff } from './game'
 import { markPlayed, recentSongs } from './recent'
 import { correctedYear, findClip } from './itunes'
 import { CLIP_SECONDS } from './audio'
@@ -65,6 +65,39 @@ export interface RoomState {
   tokens?: Record<string, number>
   /** värdens appversion – gäster med en annan version uppmanas uppdatera */
   v?: string
+  /** matchens id (rumskod + starttid) – samma för alla i rummet, används för historiken */
+  matchId?: string
+  /** träffsäkerhet per spelare under matchen (för historik och statistik) */
+  stats?: Record<string, PlayerStats>
+}
+
+export interface PlayerStats {
+  /** låtar med en gissning */
+  guessed: number
+  /** exakt rätt år */
+  exact: number
+  /** högst 2 år fel */
+  close: number
+  /** summa år fel */
+  sumDiff: number
+  /** nuvarande svit med högst 2 år fel */
+  streak: number
+  bestStreak: number
+}
+export const emptyStats = (): PlayerStats => ({ guessed: 0, exact: 0, close: 0, sumDiff: 0, streak: 0, bestStreak: 0 })
+
+/** Uppdaterar en spelares statistik efter en låt. */
+export function addToStats(st: PlayerStats, diff: number | null): PlayerStats {
+  const n = { ...st }
+  if (diff != null) {
+    n.guessed++
+    n.sumDiff += diff
+    if (diff === 0) n.exact++
+    if (diff <= 2) n.close++
+  }
+  n.streak = diff != null && diff <= 2 ? n.streak + 1 : 0
+  n.bestStreak = Math.max(n.bestStreak, n.streak)
+  return n
 }
 
 import { APP_VERSION } from './version'
@@ -569,7 +602,10 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       players: players.length, total: s.total, list: s.list, guessDuring: !!s.guessDuring,
       clipSeconds: s.clipSeconds, tokensOn: !!s.tokensOn,
     }, code)
-    send({ ...s, phase: 'loading', players, tokens, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0 })
+    send({
+      ...s, phase: 'loading', players, tokens, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0,
+      matchId: `${code}-${gameStartedAt}`, stats: Object.fromEntries(players.map((p) => [p.id, emptyStats()])),
+    })
     try {
       songs = drawSongs(await loadSongs(s.list ?? DEFAULT_LIST), s.total, Math.random, recentSongs())
     } catch {
@@ -700,6 +736,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     const bonus: Record<string, number> = {}
     const auto: Record<string, boolean> = {}
     const totals = { ...s.totals }
+    const stats = { ...(s.stats ?? {}) }
     const windowMs = s.guessSeconds * 1000
     for (const p of s.players) {
       // Tryckte inte Klar! men rörde hjulet → året på hjulet räknas, utan snabbhetsbonus
@@ -710,6 +747,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       pts[p.id] = points(g[p.id], current.y, speed) * x
       bonus[p.id] = speedBonus(g[p.id], current.y, speed) * x
       totals[p.id] = (totals[p.id] ?? 0) + pts[p.id]
+      stats[p.id] = addToStats(stats[p.id] ?? emptyStats(), yearDiff(g[p.id], current.y))
     }
     // sista låten: visa slutresultatet automatiskt efter en stund (värden kan trycka direkt)
     const last = s.round >= s.total
@@ -718,6 +756,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
       ...s,
       phase: 'reveal',
       totals,
+      stats,
       finalIn: last ? AUTO_FINAL_MS : undefined,
       reveal: {
         a: current.a, t: current.t, y: current.y, f: current.f, artwork: current.artwork, guesses: g, pts, bonus, auto,
@@ -747,7 +786,7 @@ export function useRoom(code: string, name: string, isHost: boolean) {
     // ny omgång: de som är i rummet nu (även de som väntat under förra matchen)
     members.clear()
     for (const p of present.value) members.set(p.id, p.name)
-    send({ ...base(), phase: 'lobby', round: 0, totals: {}, reveal: undefined })
+    send({ ...base(), phase: 'lobby', round: 0, totals: {}, reveal: undefined, matchId: undefined, stats: undefined })
     hostLobby()
   }
 

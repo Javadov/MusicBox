@@ -8,7 +8,8 @@ import { supabase } from '../lib/room'
 import { unlockAudio } from '../lib/audio'
 import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
-const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join']; resume: [session: Session] }>()
+import { isGuest } from '../lib/auth'
+const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile']; resume: [session: Session] }>()
 const online = !!supabase
 /** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
 const SHOW_LOCAL = false
@@ -28,7 +29,13 @@ function forget() {
 </script>
 
 <template>
-  <div class="lang-row"><LangSelect /></div>
+  <div class="lang-row">
+    <button v-if="online" id="btn-profile" class="profile-btn" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+      <span>{{ isGuest ? t('account.login') : t('account.profile') }}</span>
+    </button>
+    <LangSelect />
+  </div>
   <header class="stack center hero">
     <h1 class="brand"><Logo :size="46" /></h1>
     <p class="muted">{{ t('home.intro1') }}<br /></p>
@@ -60,7 +67,13 @@ function forget() {
 </template>
 
 <style scoped>
-.lang-row { display: flex; justify-content: flex-end; }
+.lang-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lang-row > :last-child { margin-left: auto; }
+.profile-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 999px;
+  background: var(--bg2); border: 1.5px solid var(--line); color: var(--ink); font: 700 14px Inter, sans-serif; cursor: pointer;
+}
+.profile-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; }
 .hero { padding-top: 4px; gap: 12px; align-items: center; }
 .brand { display: flex; justify-content: center; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }

@@ -1,0 +1,79 @@
+-- Konton, historik, vänner och topplistor för Panoram.
+-- Kör i Supabase: Dashboard → SQL Editor → New query → klistra in → Run. Säkert att köra igen.
+-- Bara servern (secret key, via /api/*) läser och skriver – RLS är på utan regler för vanliga användare.
+
+-- Profil per konto (även gäster: Supabase ger varje gäst ett anonymt konto)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  name text,
+  friend_code text unique,
+  registered boolean not null default false, -- false = gäst (anonymt konto)
+  created_at timestamptz not null default now()
+);
+
+-- En spelad match (id = rumskod + starttid, samma på alla telefoner i rummet)
+create table if not exists public.matches (
+  id text primary key,
+  room text,
+  list text,
+  songs int,
+  players int,
+  host uuid references auth.users(id) on delete set null,
+  finished_at timestamptz not null default now()
+);
+create index if not exists matches_finished_idx on public.matches (finished_at desc);
+
+-- Resultat per spelare. Värden rapporterar poängen, varje spelare kopplar sin rad till sitt konto.
+create table if not exists public.match_players (
+  match_id text not null references public.matches(id) on delete cascade,
+  pid text not null,            -- spelarens id i rummet
+  user_id uuid references auth.users(id) on delete set null,
+  name text,
+  total int,
+  place int,
+  exact int,                    -- exakt rätt år
+  close int,                    -- högst 2 år fel
+  guessed int,                  -- antal låtar med en gissning
+  sum_diff int,                 -- summa år fel (för snittet)
+  best_streak int,              -- flest låtar i rad med högst 2 år fel
+  primary key (match_id, pid)
+);
+create index if not exists match_players_user_idx on public.match_players (user_id);
+
+-- Vänner: den du följer syns i din vänlista och topplista
+create table if not exists public.follows (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  friend_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, friend_id)
+);
+
+alter table public.profiles enable row level security;
+alter table public.matches enable row level security;
+alter table public.match_players enable row level security;
+alter table public.follows enable row level security;
+revoke all on public.profiles, public.matches, public.match_players, public.follows from anon, authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.matches, public.match_players, public.follows to service_role;
+
+-- Topplista: poäng sedan p_since. p_ids = bara de här kontona (vänner), annars alla registrerade.
+create or replace function public.leaderboard(p_since timestamptz, p_ids uuid[] default null, p_limit int default 50)
+returns table (user_id uuid, name text, points bigint, games bigint, best int)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select mp.user_id, coalesce(p.name, max(mp.name)) as name,
+         sum(mp.total)::bigint as points, count(*)::bigint as games, max(mp.total) as best
+  from public.match_players mp
+  join public.matches m on m.id = mp.match_id
+  left join public.profiles p on p.id = mp.user_id
+  where mp.user_id is not null and mp.total is not null and m.finished_at >= p_since
+    and (case when p_ids is null then coalesce(p.registered, false) else mp.user_id = any(p_ids) end)
+  group by mp.user_id, p.name
+  order by points desc
+  limit p_limit;
+$$;
+revoke all on function public.leaderboard(timestamptz, uuid[], int) from public, anon, authenticated;
+grant execute on function public.leaderboard(timestamptz, uuid[], int) to service_role;

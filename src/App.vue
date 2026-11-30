@@ -6,12 +6,16 @@ import { trackOpen } from './lib/analytics'
 import Home from './views/Home.vue'
 import LocalGame from './views/LocalGame.vue'
 import OnlineGame from './views/OnlineGame.vue'
+import Profile from './views/Profile.vue'
+import { initAuth } from './lib/auth'
 import type { Session } from './lib/session'
 
-type View = 'home' | 'local' | 'host' | 'join'
+type View = 'home' | 'local' | 'host' | 'join' | 'profile'
 
 // Språk utifrån landet besökaren är i (om spelaren inte själv valt språk)
 detectLocale().finally(() => trackOpen(locale.value))
+// Konto i bakgrunden: gäster får tyst ett anonymt konto (historiken sparas), inloggade loggas in igen
+initAuth()
 const view = ref<View>('home')
 /** pågående spel att gå tillbaka till (från kortet på startsidan) */
 const resume = ref<Session | null>(null)
@@ -47,7 +51,8 @@ watch(
 <template>
   <Home v-if="view === 'home'" @go="go($event)" @resume="go($event.host ? 'host' : 'join', $event)" />
   <LocalGame v-else-if="view === 'local'" @exit="go('home')" />
-  <OnlineGame v-else :key="view" :mode="view" :resume="resume" @exit="go('home')" />
+  <Profile v-else-if="view === 'profile'" @exit="go('home')" />
+  <OnlineGame v-else :key="view" :mode="view" :resume="resume" @exit="go('home')" @profile="go('profile')" />
 
   <div v-if="needRefresh && view !== 'home'" class="update" role="status">
     <span>{{ t('update.available') }}</span>
