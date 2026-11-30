@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
 
   <!-- ANSLUT -->
   <template v-if="!room">
-    <h2>{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
+    <h2 v-if="!connectingView">{{ t(isHost ? 'home.host' : 'home.join') }}</h2>
     <form v-if="!(isHost && nameKnown)" class="card stack" @submit.prevent="enter">
       <div v-if="nameKnown" class="playing-as">
         <span>{{ t('online.playingAs', { name: name.trim() }) }}</span>
