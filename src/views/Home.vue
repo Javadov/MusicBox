@@ -9,6 +9,7 @@ import { unlockAudio } from '../lib/audio'
 import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
 import { isGuest } from '../lib/auth'
+import { track } from '../lib/analytics'
 import { motionSupported, requestMotion, saveTilt, tiltSaved } from '../lib/motion'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile']; resume: [session: Session] }>()
 const online = !!supabase
@@ -25,6 +26,7 @@ async function toggleTilt() {
   }
   tilt.value = await requestMotion() // iPhone frågar om tillåtelse (måste ske i trycket)
   saveTilt(tilt.value)
+  track('tilt', { on: tilt.value })
 }
 // Var lutningen påslagen förra gången? iPhone vill ha ett tryck innan sensorerna får användas igen.
 const resumeTilt = motionSupported && tiltSaved()
@@ -71,7 +73,7 @@ function forget() {
     <InstallPrompt v-else />
 
     <div class="middle">
-      <PanoramaTimeline v-model="year" intro :tilt="tilt" />
+      <PanoramaTimeline v-model="year" intro :tilt="tilt" @pointerdown.once="track('timeline_drag')" />
       <p class="muted center hint">{{ t('home.intro1') }}</p>
     </div>
 

@@ -5,6 +5,7 @@ import { computed, reactive } from 'vue'
 import type { Provider, User } from '@supabase/supabase-js'
 import { supabase } from './room'
 import { locale } from '../i18n'
+import { track } from './analytics'
 
 /** Sparad session (läses direkt vid start, så att appen vet om man är inloggad innan nätet svarat) */
 function cachedUser(): User | null {
@@ -37,7 +38,13 @@ export function initAuth(): Promise<void> {
   }
   return (started ??= (async () => {
     const sb = supabase!
-    sb.auth.onAuthStateChange((_e, s) => {
+    sb.auth.onAuthStateChange((e, s) => {
+      // tillbaka från Google/Apple: inloggad (e-post räknas i verifyCode)
+      const method = String(s?.user?.app_metadata?.provider ?? 'oauth')
+      if (s?.user && !s.user.is_anonymous && method !== 'email') {
+        if (auth.user?.is_anonymous && auth.user.id === s.user.id) track('login', { method, linked: true })
+        else if (e === 'SIGNED_IN' && auth.user?.id !== s.user.id) track('login', { method })
+      }
       auth.user = s?.user ?? null
       // e-posten bekräftad (t.ex. via länken) → ingen väntande kod längre
       if (s?.user && !s.user.is_anonymous && pending.value && s.user.email === pending.value.email) setPending(null)
@@ -73,6 +80,7 @@ export async function accessToken(): Promise<string | null> {
 
 export async function signInWith(provider: 'google' | 'apple') {
   if (!supabase) return
+  track('login_start', { method: provider })
   try { localStorage.setItem(PENDING, provider) } catch { /* */ }
   const options = { redirectTo: redirectTo() }
   if (auth.user?.is_anonymous) {
@@ -106,12 +114,19 @@ export async function signInWithEmail(email: string) {
   if (auth.user?.is_anonymous) {
     // språket följer med så att mejlet skrivs på rätt språk (mallen läser .Data.lang)
     const { error } = await supabase.auth.updateUser({ email, data: { lang: locale.value } }, { emailRedirectTo })
-    if (!error) return setPending({ email, type: 'email_change' })
+    if (!error) {
+      track('otp_sent', { type: 'new_email' })
+      return setPending({ email, type: 'email_change' })
+    }
     if (!/already|exists|registered/i.test(error.message)) throw error
   }
   // Har redan ett konto med den e-posten → vanlig inloggning med kod
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, data: { lang: locale.value } } })
-  if (error) throw error
+  if (error) {
+    track('otp_failed', { step: 'send', error: error.message })
+    throw error
+  }
+  track('otp_sent', { type: 'existing_email' })
   setPending({ email, type: 'email' })
 }
 
@@ -120,7 +135,11 @@ export async function verifyCode(code: string) {
   if (!supabase || !pending.value) throw new Error('no_pending')
   const { email, type } = pending.value
   const { data, error } = await supabase.auth.verifyOtp({ email, token: code.replace(/\D/g, ''), type })
-  if (error) throw error
+  if (error) {
+    track('otp_failed', { step: 'verify', error: error.message })
+    throw error
+  }
+  track('login', { method: 'email', linked: type === 'email_change' })
   setPending(null)
   if (data.user) auth.user = data.user
 }
@@ -128,6 +147,7 @@ export const cancelPending = () => setPending(null)
 
 export async function signOut() {
   if (!supabase) return
+  track('logout')
   await supabase.auth.signOut()
   auth.user = null
   try {

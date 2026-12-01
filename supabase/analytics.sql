@@ -1,6 +1,7 @@
 -- Statistik för adminpanelen (/admin.html).
--- Kör EN gång i Supabase: Dashboard → SQL Editor → New query → klistra in → Run.
--- Spelarna märker inget: appen skickar anonyma händelser via /api/track (inga namn sparas).
+-- Kör i Supabase: Dashboard → SQL Editor → New query → klistra in → Run. Säkert att köra igen.
+-- Spelarna märker inget: appen skickar händelser via /api/track med alias, avatar och konto-id.
+-- Landet (och staden) kommer från Vercel utifrån IP-adressen – själva IP-adressen sparas aldrig.
 -- Bara servern (secret key) kan läsa och skriva – RLS är på utan regler för vanliga användare.
 
 -- Händelser: appen öppnades, rum skapat, match startad/avslutad, lämnade tidigt, fel …
@@ -29,12 +30,81 @@ create table if not exists public.live_rooms (
   v text
 );
 
+-- Tillägg: vem och varifrån (säkra att köra igen)
+alter table public.events add column if not exists country text;
+alter table public.events add column if not exists name text;
+alter table public.events add column if not exists user_id uuid;
+create index if not exists events_device_at_idx on public.events (device, at desc);
+alter table public.live_rooms add column if not exists roster jsonb;   -- vilka som är i rummet
+alter table public.live_rooms add column if not exists country text;   -- värdens land
+alter table public.live_rooms add column if not exists team_mode text;
+
+-- En rad per telefon: senast sedd, var i appen, vem, varifrån. "Online nu" = aktiv och sedd nyss.
+create table if not exists public.devices (
+  device text primary key,
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  active boolean not null default true,   -- false när appen lagts undan
+  sessions int not null default 0,        -- antal gånger appen öppnats
+  events int not null default 0,
+  user_id uuid,
+  name text,
+  avatar text,
+  registered boolean,
+  country text,
+  region text,
+  city text,
+  os text,
+  standalone boolean,
+  lang text,
+  v text,
+  view text,                              -- home / host / join / profile
+  room text                               -- rummet telefonen är i just nu
+);
+create index if not exists devices_last_idx on public.devices (last_seen desc);
+
+-- Uppdaterar telefonens rad (anropas av /api/track vid varje omgång händelser)
+create or replace function public.touch_device(p jsonb)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.devices as d (device, last_seen, active, sessions, events, user_id, name, avatar, registered,
+                                   country, region, city, os, standalone, lang, v, view, room)
+  values (p->>'device', now(), coalesce((p->>'active')::boolean, true), coalesce((p->>'opens')::int, 0),
+          coalesce((p->>'events')::int, 0), (p->>'uid')::uuid, p->>'name', p->>'avatar', (p->>'registered')::boolean,
+          p->>'country', p->>'region', p->>'city', p->>'os', (p->>'standalone')::boolean, p->>'lang', p->>'v',
+          p->>'view', p->>'room')
+  on conflict (device) do update set
+    last_seen = now(),
+    active = excluded.active,
+    sessions = d.sessions + excluded.sessions,
+    events = d.events + excluded.events,
+    user_id = coalesce(excluded.user_id, d.user_id),
+    name = coalesce(excluded.name, d.name),
+    avatar = coalesce(excluded.avatar, d.avatar),
+    registered = coalesce(excluded.registered, d.registered),
+    country = coalesce(excluded.country, d.country),
+    region = coalesce(excluded.region, d.region),
+    city = coalesce(excluded.city, d.city),
+    os = coalesce(excluded.os, d.os),
+    standalone = coalesce(excluded.standalone, d.standalone),
+    lang = coalesce(excluded.lang, d.lang),
+    v = coalesce(excluded.v, d.v),
+    view = coalesce(excluded.view, d.view),
+    room = case when p ? 'room' then excluded.room else d.room end;
+$$;
+revoke all on function public.touch_device(jsonb) from public, anon, authenticated;
+grant execute on function public.touch_device(jsonb) to service_role;
+
 alter table public.events enable row level security;
 alter table public.live_rooms enable row level security;
-revoke all on public.events, public.live_rooms from anon, authenticated;
+alter table public.devices enable row level security;
+revoke all on public.events, public.live_rooms, public.devices from anon, authenticated;
 -- Nyare Supabase-projekt delar inte nya tabeller med API:et automatiskt – ge servern (secret key) rätt uttryckligen
 grant usage on schema public to service_role;
-grant select, insert, update, delete on public.events, public.live_rooms to service_role;
+grant select, insert, update, delete on public.events, public.live_rooms, public.devices to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 -- All statistik för en period i ett anrop (används av /api/admin)
@@ -58,10 +128,26 @@ as $$
     union all select 'errorOs', coalesce(data->>'os', '?'), count(*) from e where type in ('error', 'join_failed', 'audio_blocked') group by 2
     union all select 'leftPhase', coalesce(data->>'phase', '?'), count(*) from e where type = 'left' group by 2
     union all select 'install', coalesce(data->>'kind', '?'), count(*) from e where type = 'install' group by 2
+    union all select 'country', coalesce(country, '?'), count(distinct device) from e group by 2
+    union all select 'view', coalesce(data->>'view', '?'), count(*) from e where type = 'view' group by 2
+    union all select 'login', coalesce(type || ':' || coalesce(data->>'method', data->>'type', data->>'step'), type), count(*)
+      from e where type in ('login_start', 'login', 'otp_sent', 'otp_failed', 'keep_playing', 'logout') group by 2
+    union all select 'profile', coalesce(data->>'action', '?') || case when (data->>'ok')::boolean is false then ' (fel)' else '' end, count(*)
+      from e where type = 'profile' group by 2
+    union all select 'teamMode', coalesce(data->>'teamMode', 'off'), count(*) from e where type = 'game_started' group by 2
+  ),
+  -- tratt: unika telefoner som kommit så här långt
+  funnel as (
+    select count(distinct device) filter (where type = 'app_open') as opened,
+           count(distinct device) filter (where type in ('room_created', 'room_joined', 'resumed')) as entered,
+           count(distinct device) filter (where type = 'game_started') as hosted,
+           count(distinct device) filter (where type = 'login') as logged_in
+    from e
   )
   select jsonb_build_object(
     'since', p_since,
     'devices', (select count(distinct device) from e),
+    'funnel', (select to_jsonb(f) from funnel f),
     'counts', coalesce((select jsonb_object_agg(type, n) from (select type, count(*) as n from e group by type) c), '{}'::jsonb),
     'dist', coalesce((
       select jsonb_object_agg(k, vals) from (
@@ -86,7 +172,7 @@ as $$
       ) x
     ), '[]'::jsonb),
     'recent', coalesce((
-      select jsonb_agg(r) from (select at, type, room, data from e order by at desc limit 60) r
+      select jsonb_agg(r) from (select at, type, room, device, name, country, data from e order by at desc limit 150) r
     ), '[]'::jsonb)
   );
 $$;

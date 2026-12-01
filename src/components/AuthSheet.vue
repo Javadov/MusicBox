@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from '../lib/analytics'
 import { ref } from 'vue'
 import { cancelPending, pending, providers, signInWith, signInWithEmail, verifyCode } from '../lib/auth'
 import { t } from '../i18n'
@@ -80,7 +81,7 @@ function otherEmail() {
         <!-- Ny e-post (läggs till på gästkontot): man kan spela vidare och skriva in koden senare -->
         <template v-if="pending.value.type === 'email_change'">
           <p class="muted small">{{ t('account.playNow') }}</p>
-          <button class="btn ghost" @click="emit('close')">{{ t('account.keepPlaying') }}</button>
+          <button class="btn ghost" @click="track('keep_playing'); emit('close')">{{ t('account.keepPlaying') }}</button>
         </template>
       </template>
       <template v-else>

@@ -2,12 +2,13 @@
 import { ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { detectLocale, locale, t } from './i18n'
-import { trackOpen } from './lib/analytics'
+import { setWho, track, trackOpen } from './lib/analytics'
 import Home from './views/Home.vue'
 import LocalGame from './views/LocalGame.vue'
 import OnlineGame from './views/OnlineGame.vue'
 import Profile from './views/Profile.vue'
-import { initAuth } from './lib/auth'
+import { auth, initAuth } from './lib/auth'
+import { loadAvatar } from './lib/avatar'
 import type { Session } from './lib/session'
 
 type View = 'home' | 'local' | 'host' | 'join' | 'profile'
@@ -23,6 +24,20 @@ function go(v: View, s: Session | null = null) {
   resume.value = s
   view.value = v
 }
+
+// ---------- Adminpanelen: vem är online och var i appen ----------
+let savedName: string | undefined
+try { savedName = localStorage.getItem('ag-name') || undefined } catch { /* */ }
+setWho({ name: savedName, avatar: loadAvatar() })
+watch(view, (v, old) => {
+  setWho({ view: v, ...(v === 'home' || v === 'profile' ? { room: null } : {}) })
+  if (old) track('view', { view: v, from: old })
+}, { immediate: true })
+watch(
+  () => auth.user,
+  (u) => setWho({ uid: u?.id, registered: !!u && !u.is_anonymous }),
+  { immediate: true },
+)
 
 // ---------- Nya versioner ----------
 // Appen sparas i webbläsaren (PWA). Leta efter en ny version när appen öppnas,

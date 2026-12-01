@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from '../lib/analytics'
 import { computed, onMounted, ref, watch } from 'vue'
 import AuthSheet from '../components/AuthSheet.vue'
 import Loader from '../components/Loader.vue'
@@ -73,6 +74,7 @@ async function loadBoard() {
   }
 }
 watch([tab, scope], () => { if (tab.value === 'board') loadBoard() })
+watch(tab, (tb) => track('profile_tab', { tab: tb }))
 
 // ---------- Vänner ----------
 const friendCode = ref('')

@@ -1,5 +1,6 @@
 // Anrop till /api/match, /api/me och /api/leaderboard (servern kontrollerar kontot via token).
 import { accessToken } from './auth'
+import { track } from './analytics'
 import { rank, rankTeams, teamOf } from './game'
 import type { PlayerStats, RoomState } from './room'
 
@@ -11,6 +12,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
   })
   const body = await res.json().catch(() => ({}))
+  // profiländringar (namn, avatar, vänkod, vän, radera) till adminpanelens tidslinje
+  let action: string | undefined
+  try { action = typeof init.body === 'string' ? JSON.parse(init.body).action : undefined } catch { /* */ }
+  if (action) track('profile', { action, ok: res.ok, ...(res.ok ? {} : { error: String(body?.error ?? res.status) }) })
   if (!res.ok) throw new Error(body?.error ?? `http_${res.status}`)
   return body as T
 }
@@ -47,7 +52,7 @@ export const setCode = (code: string) => call<{ code: string }>('/api/me', { met
 export const follow = (code: string) => call<{ name: string | null }>('/api/me', { method: 'POST', body: JSON.stringify({ action: 'follow', code }) })
 export const unfollow = (id: string) => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'unfollow', id }) })
 export const deleteAccount = () => call('/api/me', { method: 'POST', body: JSON.stringify({ action: 'delete' }) })
-export const getBoard = (scope: 'week' | 'friends') => call<{ rows: BoardRow[] }>(`/api/leaderboard?scope=${scope}`)
+export const getBoard = (scope: 'week' | 'friends') => (track('board', { scope }), call<{ rows: BoardRow[] }>(`/api/leaderboard?scope=${scope}`))
 
 const REPORTED = 'ag-reported'
 /** Sparar matchen i historiken – en gång per match och telefon. Misslyckas tyst (spelet påverkas aldrig). */

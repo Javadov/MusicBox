@@ -626,7 +626,8 @@ export function useRoom(code: string, name: string, isHost: boolean, avatar?: st
     gameStartedAt = Date.now()
     track('game_started', {
       players: players.length, total: s.total, list: s.list, guessDuring: !!s.guessDuring,
-      clipSeconds: s.clipSeconds, tokensOn: !!s.tokensOn,
+      clipSeconds: s.clipSeconds, tokensOn: !!s.tokensOn, teamMode: s.teamMode ?? 'off', audioAll: !!s.audioAll,
+      guessSeconds: s.guessSeconds,
     }, code)
     send({
       ...s, phase: 'loading', players, tokens, teams, totals: Object.fromEntries(players.map((p) => [p.id, 0])), round: 0,

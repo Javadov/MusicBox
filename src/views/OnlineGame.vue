@@ -21,7 +21,7 @@ import { CLIP_SECONDS, playClip, stopClip, unlockAudio } from '../lib/audio'
 import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
 import { forceUpdate } from '../lib/install'
-import { flush, track } from '../lib/analytics'
+import { flush, setWho, track } from '../lib/analytics'
 import { locale } from '../i18n'
 import ListSelect from '../components/ListSelect.vue'
 import { listName, t } from '../i18n'
@@ -102,6 +102,7 @@ async function enter() {
   r.onState.value = onState
   saveSession({ code: code.value.trim(), name: name.value.trim(), host: isHost })
   track(props.resume ? 'resumed' : isHost ? 'room_created' : 'room_joined', { host: isHost }, code.value.trim())
+  setWho({ name: name.value.trim(), avatar: r.me.avatar, room: code.value.trim() })
   r.connect()
 }
 
@@ -178,6 +179,8 @@ function pickAvatar(a: string) {
   saveAvatar(a)
   pickerOpen.value = false
   room.value?.setAvatar(a)
+  setWho({ avatar: a })
+  track('avatar_set', { avatar: a })
   if (!isGuest.value) setAvatarApi(a).catch(() => {})
 }
 
@@ -262,6 +265,18 @@ watch(
 watch(() => room.value?.reconnecting.value, (r) => r && track('reconnect', { host: isHost }, code.value))
 watch(outdated, (o) => o && track('outdated', { hostV: s.value?.v ?? '' }, code.value))
 // Värden rapporterar rummet till "Live nu" i adminpanelen: var 30:e sekund och vid varje fasbyte
+/** Vilka som är i rummet (namn, avatar, poäng, lag, online) – till "Spelar tillsammans" i adminpanelen */
+function roster() {
+  const st = s.value
+  const r = room.value
+  if (!st || !r) return []
+  const online = new Set(r.present.value.map((p) => p.id))
+  const list = st.phase === 'lobby' ? r.present.value : st.players
+  return list.map((p) => ({
+    id: p.id, name: p.name, avatar: p.avatar, online: online.has(p.id),
+    total: st.totals?.[p.id], team: teamOf(st.teams, p.id)?.id,
+  }))
+}
 function heartbeat() {
   const st = s.value
   const r = room.value
@@ -269,7 +284,8 @@ function heartbeat() {
   track('heartbeat', {
     phase: st.phase, round: st.round, total: st.total, list: st.list ?? '', lang: locale.value,
     players: st.phase === 'lobby' ? r.present.value.length : st.players.length, online: r.present.value.length,
-  }, code.value)
+    teamMode: st.teamMode ?? 'off',
+  }, code.value, roster())
   flush()
 }
 const beat = setInterval(heartbeat, 30_000)
@@ -316,6 +332,8 @@ function saveRename() {
   if (!n || !room.value || n === me.value?.name) return
   room.value.rename(n)
   name.value = n
+  setWho({ name: n })
+  track('renamed', {}, code.value)
   try { localStorage.setItem('ag-name', n) } catch { /* */ }
   if (!isGuest.value) setName(n).catch(() => {})
 }
