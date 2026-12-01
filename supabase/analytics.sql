@@ -179,3 +179,6 @@ $$;
 
 revoke all on function public.admin_stats(timestamptz) from public, anon, authenticated;
 grant execute on function public.admin_stats(timestamptz) to service_role;
+
+-- Be API:et läsa in de nya tabellerna direkt (annars: "Could not find the table … in the schema cache")
+notify pgrst, 'reload schema';
