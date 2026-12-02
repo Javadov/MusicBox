@@ -310,6 +310,8 @@ const en: Messages = {
   'era.20': '20s · Streaming',
   'era.aria': 'Travel in time: drag to pick a year',
   'home.tilt': 'Tilt your phone to travel through time',
+  'home.settings': 'Settings',
+  'home.tiltShort': 'Tilt to travel',
   'common.cancel': 'Cancel',
   'avatar.pick': 'Pick an avatar',
   'final.players': 'Players',

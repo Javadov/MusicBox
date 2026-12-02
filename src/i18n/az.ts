@@ -311,6 +311,8 @@ const az: Messages = {
   'era.20': '2020-ci illər · Strim',
   'era.aria': 'Zamanda səyahət: il seçmək üçün sürüşdür',
   'home.tilt': 'Zamanda səyahət üçün telefonu əy',
+  'home.settings': 'Parametrlər',
+  'home.tiltShort': 'Telefonu əy',
   'common.cancel': 'Ləğv et',
   'avatar.pick': 'Avatar seç',
   'final.players': 'Oyunçular',

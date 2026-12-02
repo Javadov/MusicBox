@@ -310,6 +310,8 @@ const sv = {
   'era.20': '20-tal · Streaming',
   'era.aria': 'Res i tiden: dra för att välja år',
   'home.tilt': 'Luta telefonen för att resa i tiden',
+  'home.settings': 'Inställningar',
+  'home.tiltShort': 'Luta telefonen',
   'common.cancel': 'Avbryt',
   'avatar.pick': 'Välj avatar',
   'final.players': 'Spelare',

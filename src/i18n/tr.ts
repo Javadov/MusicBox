@@ -311,6 +311,8 @@ const tr: Messages = {
   'era.20': '2020\'ler · Dijital yayın',
   'era.aria': 'Zamanda yolculuk: yıl seçmek için kaydır',
   'home.tilt': 'Zamanda yolculuk için telefonu eğ',
+  'home.settings': 'Ayarlar',
+  'home.tiltShort': 'Telefonu eğ',
   'common.cancel': 'İptal',
   'avatar.pick': 'Avatar seç',
   'final.players': 'Oyuncular',
