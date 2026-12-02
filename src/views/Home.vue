@@ -116,16 +116,8 @@ function forget() {
 <template>
   <!-- Fast helskärm (som en app): inget att skrolla eller studsa, panoramat i mitten -->
   <div class="home" @pointerdown.once="firstTouch">
-    <header class="top">
-      <button v-if="online" id="btn-profile" class="round" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
-        <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
-        <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
-      </button>
-      <span v-else class="round-space" />
-      <h1 class="brand"><Logo :size="30" /></h1>
-      <button id="btn-settings" class="round" :aria-label="t('home.settings')" @click="openSheet">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-      </button>
+    <header class="hero">
+      <h1 class="brand"><Logo :size="46" /></h1>
     </header>
 
     <section v-if="active" id="active-game" class="card stack resume">
@@ -161,7 +153,17 @@ function forget() {
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
       <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
       <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">{{ t('home.host') }}</button>
-      <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
+      <!-- Sista raden: profil – gå med – inställningar -->
+      <div class="last-row">
+        <button v-if="online" id="btn-profile" class="round" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
+          <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
+        </button>
+        <button id="btn-join" class="btn ghost" :disabled="!online" @click="$emit('go', 'join')">{{ t('home.join') }}</button>
+        <button id="btn-settings" class="round" :aria-label="t('home.settings')" @click="openSheet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+        </button>
+      </div>
       <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
     </div>
 
@@ -197,22 +199,23 @@ function forget() {
   height: 100vh; height: 100lvh; /* hela skärmen direkt vid start */
   display: flex; flex-direction: column; gap: 12px;
   width: 100%; max-width: 520px; margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 18px);
+  padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 18px);
   overflow: hidden; overscroll-behavior: none;
 }
 
-/* Överst: profil – logga – inställningar */
-.top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 52px; }
+.hero { display: flex; justify-content: center; }
 .brand { display: flex; justify-content: center; margin: 0; }
-.brand :deep(.word) { font-size: 22px; }
-.round, .round-space { width: 44px; height: 44px; }
+.brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
+/* profil och inställningar: runda knappar i samma stil som "Gå med i rum" */
+.last-row { display: grid; grid-template-columns: 54px 1fr 54px; gap: 10px; align-items: center; }
+.last-row .btn { min-width: 0; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .round {
-  border: 0; padding: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
-  background: rgba(255, 255, 255, .06); color: var(--muted);
+  width: 54px; height: 54px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  background: transparent; color: var(--muted); box-shadow: inset 0 0 0 2px var(--line);
 }
-.round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.round svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .round.in { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
-.me { font-size: 24px; line-height: 1; }
+.me { font-size: 26px; line-height: 1; }
 
 .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
 .hint { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--muted); opacity: .8; transition: opacity .6s; }
