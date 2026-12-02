@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import PanoramaTimeline from '../components/PanoramaTimeline.vue'
 import Logo from '../components/Logo.vue'
-import SignPost from '../components/SignPost.vue'
+import NeonSigns from '../components/NeonSigns.vue'
 import LangSelect from '../components/LangSelect.vue'
 import InstallPrompt from '../components/InstallPrompt.vue'
 import { supabase } from '../lib/room'
@@ -155,8 +155,8 @@ function forget() {
       </button>
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
       <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-      <!-- Vägskylten: vänster = Skapa rum, höger = Gå med. Profil och inställningar vid stolpens fot. -->
-      <SignPost :disabled="!online" @pick="(w) => $emit('go', w)">
+      <!-- Neonskyltarna: vänster = Skapa rum, höger = Gå med. Profil och inställningar under skyltarna. -->
+      <NeonSigns :disabled="!online" @pick="(w) => $emit('go', w)">
         <button v-if="online" id="btn-profile" class="round foot-l" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
           <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
@@ -164,7 +164,7 @@ function forget() {
         <button id="btn-settings" class="round foot-r" :aria-label="t('home.settings')" @click="openSheet">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
         </button>
-      </SignPost>
+      </NeonSigns>
       <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
     </div>
 
@@ -207,7 +207,7 @@ function forget() {
 .hero { display: flex; justify-content: center; }
 .brand { display: flex; justify-content: center; margin: 0; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
-/* Profil och inställningar nere vid stolpens fot – bara ikoner, ingen ram (lyser gult när de är "på") */
+/* Profil och inställningar under neonskyltarna – bara ikoner, ingen ram (lyser gult när de är "på") */
 .round {
   position: absolute; bottom: 0; width: 48px; height: 48px; border: 0; padding: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center; color: var(--muted);
