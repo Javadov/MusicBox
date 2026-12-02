@@ -48,6 +48,8 @@ export default defineConfig({
       workbox: {
         // Ljudklipp och API-anrop ska aldrig cachas av service workern
         navigateFallbackDenylist: [/^\/api/, /^\/admin/],
+        // notiser: tar emot push och öppnar appen när man trycker (public/push-sw.js)
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

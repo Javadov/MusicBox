@@ -10,6 +10,7 @@ import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
 import { isGuest } from '../lib/auth'
 import { track } from '../lib/analytics'
+import { disablePush, enablePush, push, pushNeedsInstall, pushSupported, type PushResult } from '../lib/push'
 import { dayNumber, gridEmoji, gridOf, isDone, loadState, scoreOf, streak } from '../lib/daily'
 import { motionSupported, requestMotion, saveTilt, tiltSaved } from '../lib/motion'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile' | 'daily']; resume: [session: Session] }>()
@@ -48,6 +49,26 @@ const dailySub = dailyDone
 function openDaily() {
   unlockAudio() // i samma tryck, annars tillåter iOS inte ljud
   emit('go', 'daily')
+}
+
+// ---------- Notiser ----------
+const showBell = pushSupported || pushNeedsInstall
+const note = ref('')
+let noteTimer: ReturnType<typeof setTimeout> | undefined
+function toast(text: string) {
+  note.value = text
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => (note.value = ''), 3200)
+}
+const PUSH_TEXT: Record<PushResult, 'push.on' | 'push.denied' | 'push.install' | 'push.error'> = {
+  on: 'push.on', denied: 'push.denied', install: 'push.install', unsupported: 'push.install', error: 'push.error',
+}
+async function toggleBell() {
+  if (push.on) {
+    await disablePush()
+    return toast(t('push.off'))
+  }
+  toast(t(PUSH_TEXT[await enablePush('home')]))
 }
 
 /** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
@@ -115,8 +136,12 @@ function forget() {
       <button v-if="motionSupported" id="btn-tilt" class="icon-btn" :class="{ in: tilt }" :aria-pressed="tilt" :aria-label="t('home.tilt')" @click="toggleTilt">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2" transform="rotate(-18 12 12)" /><path d="M3.5 9.5a9 9 0 0 0 0 5 M20.5 9.5a9 9 0 0 1 0 5" /></svg>
       </button>
+      <button v-if="showBell" id="btn-bell" class="icon-btn" :class="{ in: push.on }" :aria-pressed="push.on" :aria-label="t('push.bell')" @click="toggleBell">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0" /><path v-if="!push.on" d="M4 4l16 16" /></svg>
+      </button>
       <LangSelect compact />
     </nav>
+    <Transition name="fade"><p v-if="note" class="toast" role="status">{{ note }}</p></Transition>
   </div>
 </template>
 
@@ -140,6 +165,13 @@ function forget() {
 .icon-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .icon-btn.in { color: var(--gold); }
 .hero { display: flex; justify-content: center; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); transform: translateX(-50%); z-index: 5;
+  width: max-content; max-width: calc(100% - 40px); margin: 0; padding: 10px 16px; border-radius: 14px; text-align: center;
+  background: rgba(21, 17, 43, .96); box-shadow: 0 6px 24px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--line); font-size: 14px; font-weight: 600;
+}
+.fade-enter-active, .fade-leave-active { transition: opacity .25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 /* Dagens 5 låtar: ett kort-likt val ovanför rumsknapparna */
 .daily {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left;

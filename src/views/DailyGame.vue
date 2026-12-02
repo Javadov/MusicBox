@@ -15,6 +15,7 @@ import { track } from '../lib/analytics'
 import { accountsOn } from '../lib/auth'
 import { loadAvatar } from '../lib/avatar'
 import { shareLink } from '../lib/share'
+import { enablePush, push, pushNeedsInstall, pushSupported } from '../lib/push'
 import {
   DAILY_CLIP_SECONDS, DAILY_MAX, DAILY_SONGS, dailySongs, dayNumber, getDailyBoard, gridCode, gridEmoji, gridOf,
   isDone, loadLog, loadState, logResult, msToNext, saveState, scoreOf, shareText, streak, submitDaily,
@@ -154,6 +155,14 @@ const countdown = computed(() => {
 const meInTop = computed(() => !!board.value?.top.some((r) => r.me))
 const playedBefore = computed(() => Object.keys(loadLog()).length)
 
+// Påminnelse: erbjuds efter resultatet om notiser inte redan är på
+const pushMsg = ref('')
+const showPushCard = computed(() => (pushSupported || pushNeedsInstall) && !push.on && (typeof Notification === 'undefined' || Notification.permission !== 'denied'))
+async function remindMe() {
+  const r = await enablePush('daily')
+  pushMsg.value = t(r === 'on' ? 'push.on' : r === 'denied' ? 'push.denied' : r === 'error' ? 'push.error' : 'push.install')
+}
+
 onMounted(() => {
   if (phase.value === 'result') loadBoard()
 })
@@ -236,6 +245,11 @@ onBeforeUnmount(stopClip)
       <p class="muted small">{{ t('daily.next', { time: countdown }) }}</p>
     </section>
 
+    <section v-if="showPushCard || pushMsg" class="card stack push-card">
+      <p class="push-text"><span aria-hidden="true">🔔</span> {{ pushMsg || t(pushNeedsInstall ? 'push.install' : 'push.prompt') }}</p>
+      <button v-if="!pushMsg && !pushNeedsInstall" id="remind-me" class="btn small" @click="remindMe">{{ t('push.enable') }}</button>
+    </section>
+
     <section v-if="accountsOn" class="card stack">
       <div class="board-head">
         <h3>{{ t('daily.board') }}</h3>
@@ -273,6 +287,9 @@ onBeforeUnmount(stopClip)
 </template>
 
 <style scoped>
+.push-card { border: 2px solid rgba(255, 181, 71, .45); gap: 10px; }
+.push-text { margin: 0; font-weight: 600; }
+.push-card .btn.small { width: 100%; }
 .slots { display: flex; justify-content: center; gap: 8px; }
 .slot {
   width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 24px;

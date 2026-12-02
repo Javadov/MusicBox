@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { detectLocale, locale, t } from './i18n'
 import { setWho, track, trackOpen } from './lib/analytics'
+import { refreshPush } from './lib/push'
 import Home from './views/Home.vue'
 import LocalGame from './views/LocalGame.vue'
 import OnlineGame from './views/OnlineGame.vue'
@@ -23,7 +24,15 @@ const invite = ref<string | null>(link.join)
 detectLocale().finally(() => trackOpen(locale.value, link.ref))
 // Konto i bakgrunden: gäster får tyst ett anonymt konto (historiken sparas), inloggade loggas in igen
 initAuth()
-const view = ref<View>(invite.value ? 'join' : 'home')
+refreshPush()
+const view = ref<View>(invite.value ? 'join' : link.open === 'daily' ? 'daily' : 'home')
+// Tryck på en notis medan appen redan är öppen: service workern säger vart (bara från startsidan – aldrig mitt i ett spel)
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (e.data?.type !== 'open') return
+  const l = takeLinkParams(String(e.data.url), false)
+  if (l.ref) track('push_open', { ref: l.ref })
+  if (l.open === 'daily' && view.value === 'home') go('daily')
+})
 /** pågående spel att gå tillbaka till (från kortet på startsidan) */
 const resume = ref<Session | null>(null)
 function go(v: View, s: Session | null = null) {

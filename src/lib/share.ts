@@ -7,18 +7,24 @@ export const inviteUrl = (code: string) => `${location.origin}/?join=${code}`
 export const appUrl = () => `${location.origin}/?ref=card`
 
 /** Läser och tar bort ?join=1234 / ?ref=… ur adressen (så att en omladdning inte går med igen). */
-export function takeLinkParams(): { join: string | null; ref: string | null } {
+export function takeLinkParams(href = location.href, replace = true): { join: string | null; ref: string | null; open: string | null } {
   try {
-    const url = new URL(location.href)
+    const url = new URL(href)
     const join = url.searchParams.get('join')
     const ref = url.searchParams.get('ref')
-    if (join === null && ref === null) return { join: null, ref: null }
+    const open = url.searchParams.get('open') // från en notis: ?open=daily
+    if (join === null && ref === null && open === null) return { join: null, ref: null, open: null }
     url.searchParams.delete('join')
     url.searchParams.delete('ref')
-    history.replaceState(history.state, '', url.pathname + url.search + url.hash)
-    return { join: join && /^\d{4}$/.test(join) ? join : null, ref: join ? 'invite' : ref?.slice(0, 16) ?? null }
+    url.searchParams.delete('open')
+    if (replace) history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+    return {
+      join: join && /^\d{4}$/.test(join) ? join : null,
+      ref: join ? 'invite' : ref?.slice(0, 16) ?? null,
+      open: open === 'daily' ? 'daily' : null,
+    }
   } catch {
-    return { join: null, ref: null }
+    return { join: null, ref: null, open: null }
   }
 }
 

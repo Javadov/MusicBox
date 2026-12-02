@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/push?task=daily", "schedule": "0 8 * * *" },
+    { "path": "/api/push?task=streak", "schedule": "0 17 * * *" }
+  ]
+}

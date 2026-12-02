@@ -166,7 +166,7 @@ const LABELS: Record<string, string> = {
   'login:apple': 'Inloggad med Apple', 'login:email': 'Inloggad med e-post', 'otp_sent:new_email': 'Kod skickad (ny e-post)',
   'otp_sent:existing_email': 'Kod skickad (befintligt konto)', 'otp_failed:send': 'Kunde inte skicka kod',
   'otp_failed:verify': 'Fel kod', keep_playing: 'Spelade vidare före koden', logout: 'Loggade ut',
-  direct: 'Öppnade själv', invite: 'Inbjudningslänk', card: 'Resultatkort', link: 'Länk / QR', typed: 'Skrev koden',
+  direct: 'Öppnade själv', invite: 'Inbjudningslänk', card: 'Resultatkort', push: 'Notis', link: 'Länk / QR', typed: 'Skrev koden',
   'invite:shared': 'Delade länken', 'invite:copied': 'Kopierade länken', 'invite:qr': 'Visade QR-kod', 'invite:cancelled': 'Avbröt delning',
   'share_result:share': 'Delade resultatkort', 'share_result:download': 'Sparade resultatkort',
   name: 'Bytte namn', avatar: 'Bytte avatar', code: 'Bytte vänkod', follow: 'La till vän', unfollow: 'Tog bort vän', delete: 'Raderade kontot',
@@ -177,7 +177,7 @@ const label = (k: string) => LABELS[k] ?? k
 const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) => string; warn?: boolean }> = {
   app_open: {
     icon: '📱',
-    text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}${d.ref === 'invite' ? ' via inbjudningslänk' : d.ref === 'card' ? ' via ett delat resultatkort' : d.ref === 'daily' ? ' via ett delat dagsresultat' : ''}`,
+    text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}${d.ref === 'invite' ? ' via inbjudningslänk' : d.ref === 'card' ? ' via ett delat resultatkort' : d.ref === 'daily' ? ' via ett delat dagsresultat' : d.ref === 'push' ? ' från en notis' : ''}`,
   },
   invite: { icon: '💌', text: (d) => (d.method === 'qr' ? 'Visade QR-koden' : d.method === 'shared' ? 'Delade inbjudningslänken' : d.method === 'copied' ? 'Kopierade inbjudningslänken' : 'Avbröt inbjudan') },
   share_result: { icon: '🖼️', text: (d) => (d.method === 'share' ? 'Delade resultatkortet' : 'Sparade resultatkortet') },
@@ -217,6 +217,8 @@ const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) =
   daily_finished: { icon: '🏁', text: (d) => `Dagens 5 låtar #${d.day}: ${d.score} p ${String(d.grid ?? '').replace(/./g, (c) => ({ '0': '🎯', '1': '🟩', '2': '🟨', '3': '🟧', '4': '🟥' } as Record<string, string>)[c] ?? '⬛')}${Number(d.streak) > 1 ? ` · 🔥 ${d.streak}` : ''}` },
   daily_share: { icon: '📣', text: (d) => (d.method === 'shared' ? 'Delade dagens resultat' : d.method === 'copied' ? 'Kopierade dagens resultat' : 'Avbröt delning') },
   daily_saved: { icon: '⚠️', text: (d) => `Dagens resultat sparades inte: ${d.error}`, warn: true },
+  push: { icon: '🔔', text: (d) => ({ on: 'Slog på notiser', off: 'Stängde av notiser', denied: 'Nekade notiser', error: `Notiser gick inte att slå på: ${d.error}` } as Record<string, string>)[String(d.action)] ?? 'Notiser', },
+  push_open: { icon: '📲', text: () => 'Öppnade appen från en notis' },
   match_saved: {
     icon: '💾',
     text: (d) => (d.ok ? `Matchen sparades${d.host ? ' (värd)' : ''}` : `Matchen sparades INTE${d.host ? ' (värd)' : ''}: ${d.error}`),

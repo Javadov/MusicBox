@@ -100,5 +100,22 @@ alter table public.daily_results enable row level security;
 revoke all on public.daily_results from anon, authenticated;
 grant select, insert, update, delete on public.daily_results to service_role;
 
+-- Notiser: en rad per telefon som slagit på notiser (webbpush)
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,        -- telefonens push-adress (från webbläsaren)
+  user_id uuid references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  lang text,
+  daily boolean not null default true,   -- "Dagens låtar är här"
+  streak boolean not null default true,  -- "Din svit är i fara"
+  created_at timestamptz not null default now(),
+  last_sent timestamptz
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+revoke all on public.push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on public.push_subscriptions to service_role;
+
 -- Be API:et läsa in tabellerna direkt (annars: "Could not find the table … in the schema cache")
 notify pgrst, 'reload schema';
