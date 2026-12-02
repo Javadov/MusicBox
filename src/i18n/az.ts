@@ -75,6 +75,8 @@ const az: Messages = {
   'card.streak': 'Ardıcıl {n}',
   'card.avgDiff': 'Orta hesabla {n} il fərq',
   'card.songs': '{n} mahnı · {list}',
+  'online.moreSettings': 'Digər ayarlar',
+  'common.info': 'Ətraflı məlumat',
   'online.shareHint': 'Keçidi göndər və ya dostların QR kodu skan etsin. Həmçinin “{join}” seçib kodu yaza bilərlər.',
   'online.listIs': 'Mahnı siyahısı:',
   'online.players': 'Oyunçular ({n})',

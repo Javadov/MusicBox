@@ -255,6 +255,18 @@ function copyCode() {
   navigator.clipboard?.writeText(code.value).catch(() => {})
 }
 
+// ---------- Inställningar: hjälptexter bakom (i), sällan ändrade val hopfällda ----------
+const info = ref<'' | 'teams' | 'when' | 'tokens'>('')
+const toggleInfo = (k: 'teams' | 'when' | 'tokens') => (info.value = info.value === k ? '' : k)
+const moreOpen = ref(false)
+const settingsSummary = computed(() =>
+  [
+    t('common.seconds', { n: clipSeconds.value }),
+    t(guessDuring.value ? 'online.during' : 'online.after'),
+    `🪙 ${t(tokensOn.value ? 'online.on' : 'online.off')}`,
+  ].join(' · '),
+)
+
 // ---------- Bjud in: länk via delningsmenyn och QR-kod ----------
 const showQr = ref(false)
 const inviteNote = ref('')
@@ -445,9 +457,7 @@ onBeforeUnmount(() => {
         <p v-if="inviteNote" class="small mint-text" role="status">{{ inviteNote }}</p>
         <div v-if="showQr" class="qr-box">
           <QrCode :text="inviteUrl(code)" :size="230" />
-          <p class="muted small">{{ t('invite.scan') }}</p>
         </div>
-        <p class="muted small">{{ t('online.shareHint', { join: t('home.join') }) }}</p>
         <p v-if="!isHost" class="small">{{ t('online.listIs') }} <strong>{{ getList(s.list).flag }} {{ listName(getList(s.list).id) }}</strong></p>
         <p v-if="!isHost && s.teamMode && s.teamMode !== 'off'" class="small">{{ t('teams.mode') }}: <strong>{{ t(`teams.${s.teamMode}` as MessageKey) }}</strong></p>
       </section>
@@ -482,31 +492,50 @@ onBeforeUnmount(() => {
             <button class="chip" :class="{ on: audioAll }" @click="audioAll = true">{{ t('online.audioAll') }}</button>
             <button class="chip" :class="{ on: !audioAll }" @click="audioAll = false">{{ t('online.audioHost') }}</button>
           </div>
-          <h3>{{ t('online.clipLength') }}</h3>
-          <div class="row">
-            <button v-for="n in [10, 20, 30]" :key="n" class="chip" :class="{ on: clipSeconds === n }" @click="setClip(n)">{{ t('common.seconds', { n }) }}</button>
+          <div class="h-row">
+            <h3>{{ t('teams.mode') }}</h3>
+            <button class="info" :class="{ on: info === 'teams' }" :aria-label="t('common.info')" :aria-expanded="info === 'teams'" @click="toggleInfo('teams')">i</button>
           </div>
-          <h3>{{ t('online.whenGuess') }}</h3>
-          <div class="row">
-            <button class="chip" :class="{ on: !guessDuring }" @click="setDuring(false)">{{ t('online.after') }}</button>
-            <button class="chip" :class="{ on: guessDuring }" @click="setDuring(true)">{{ t('online.during') }}</button>
-          </div>
-          <p class="muted small">{{ t(guessDuring ? 'online.duringHelp' : 'online.afterHelp') }}</p>
-          <h3>{{ t(guessDuring ? 'online.guessTimeDuring' : 'online.guessTimeAfter') }}</h3>
-          <div class="row">
-            <button v-for="n in [10, 20, 30]" :key="n" class="chip" :class="{ on: guessSeconds === n }" @click="setGuess(n)">{{ t('common.seconds', { n }) }}</button>
-          </div>
-          <h3>{{ t('online.tokens') }}</h3>
-          <div class="row">
-            <button class="chip" :class="{ on: tokensOn }" @click="tokensOn = true">{{ t('online.on') }}</button>
-            <button class="chip" :class="{ on: !tokensOn }" @click="tokensOn = false">{{ t('online.off') }}</button>
-          </div>
-          <p class="muted small">{{ t('online.tokensHelp') }}</p>
-          <h3>{{ t('teams.mode') }}</h3>
           <div class="row">
             <button v-for="m in (['off', 'pairs', 'two'] as TeamMode[])" :key="m" class="chip" :class="{ on: teamMode === m }" @click="teamMode = m">{{ t(`teams.${m}` as MessageKey) }}</button>
           </div>
-          <p class="muted small">{{ t(tooFewForTeams ? 'teams.tooFew' : 'teams.help', { n: minPlayersFor(teamMode) }) }}</p>
+          <p v-if="tooFewForTeams" class="small warn-text">{{ t('teams.tooFew', { n: minPlayersFor(teamMode) }) }}</p>
+          <p v-else-if="info === 'teams'" class="muted small help">{{ t('teams.help', { n: minPlayersFor(teamMode) }) }}</p>
+
+          <!-- Mer sällan ändrat: hopfällt, med en sammanfattning av valen -->
+          <button id="more-settings" class="more" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+            <span class="more-title">{{ t('online.moreSettings') }}</span>
+            <span v-if="!moreOpen" class="muted small more-sum">{{ settingsSummary }}</span>
+            <svg :class="{ open: moreOpen }" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <template v-if="moreOpen">
+            <h3>{{ t('online.clipLength') }}</h3>
+            <div class="row">
+              <button v-for="n in [10, 20, 30]" :key="n" class="chip" :class="{ on: clipSeconds === n }" @click="setClip(n)">{{ t('common.seconds', { n }) }}</button>
+            </div>
+            <div class="h-row">
+              <h3>{{ t('online.whenGuess') }}</h3>
+              <button class="info" :class="{ on: info === 'when' }" :aria-label="t('common.info')" :aria-expanded="info === 'when'" @click="toggleInfo('when')">i</button>
+            </div>
+            <div class="row">
+              <button class="chip" :class="{ on: !guessDuring }" @click="setDuring(false)">{{ t('online.after') }}</button>
+              <button class="chip" :class="{ on: guessDuring }" @click="setDuring(true)">{{ t('online.during') }}</button>
+            </div>
+            <p v-if="info === 'when'" class="muted small help">{{ t(guessDuring ? 'online.duringHelp' : 'online.afterHelp') }}</p>
+            <h3>{{ t(guessDuring ? 'online.guessTimeDuring' : 'online.guessTimeAfter') }}</h3>
+            <div class="row">
+              <button v-for="n in [10, 20, 30]" :key="n" class="chip" :class="{ on: guessSeconds === n }" @click="setGuess(n)">{{ t('common.seconds', { n }) }}</button>
+            </div>
+            <div class="h-row">
+              <h3>{{ t('online.tokens') }}</h3>
+              <button class="info" :class="{ on: info === 'tokens' }" :aria-label="t('common.info')" :aria-expanded="info === 'tokens'" @click="toggleInfo('tokens')">i</button>
+            </div>
+            <div class="row">
+              <button class="chip" :class="{ on: tokensOn }" @click="tokensOn = true">{{ t('online.on') }}</button>
+              <button class="chip" :class="{ on: !tokensOn }" @click="tokensOn = false">{{ t('online.off') }}</button>
+            </div>
+            <p v-if="info === 'tokens'" class="muted small help">{{ t('online.tokensHelp') }}</p>
+          </template>
         </section>
         <button id="start-online" class="btn" :disabled="room.present.value.length < 1" @click="room.hostStart()">{{ t('online.startGame') }}</button>
       </template>
@@ -622,6 +651,22 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.h-row { display: flex; align-items: center; gap: 8px; }
+.info {
+  width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; color: var(--muted);
+  font: italic 700 13px Georgia, serif; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none;
+}
+.info.on { border-color: var(--gold); color: var(--gold); }
+.help { margin: -2px 0 0; }
+.warn-text { color: var(--pink); margin: 0; font-weight: 700; }
+.more {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 6px; padding: 14px 0 4px;
+  border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; text-align: left;
+}
+.more-title { font: 800 16px Inter, sans-serif; flex: none; }
+.more-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.more svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; margin-left: auto; }
+.more svg.open { transform: rotate(180deg); }
 .invite-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .invite-row .btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .invite-row svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

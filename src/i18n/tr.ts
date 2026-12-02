@@ -75,6 +75,8 @@ const tr: Messages = {
   'card.streak': 'Üst üste {n}',
   'card.avgDiff': 'Ortalama {n} yıl sapma',
   'card.songs': '{n} şarkı · {list}',
+  'online.moreSettings': 'Diğer ayarlar',
+  'common.info': 'Daha fazla bilgi',
   'online.shareHint': 'Bağlantıyı gönder ya da arkadaşların QR kodu okutsun. Ayrıca “{join}” seçeneğine dokunup kodu yazabilirler.',
   'online.listIs': 'Şarkı listesi:',
   'online.players': 'Oyuncular ({n})',

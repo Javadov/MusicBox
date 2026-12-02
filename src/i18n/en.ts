@@ -75,6 +75,8 @@ const en: Messages = {
   'card.streak': '{n} in a row',
   'card.avgDiff': 'Avg {n} years off',
   'card.songs': '{n} songs · {list}',
+  'online.moreSettings': 'More settings',
+  'common.info': 'More info',
   'online.shareHint': 'Send the link or let friends scan the QR code. They can also tap “{join}” and enter the code.',
   'online.listIs': 'Song list:',
   'online.players': 'Players ({n})',

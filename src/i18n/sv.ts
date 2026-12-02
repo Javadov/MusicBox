@@ -75,6 +75,8 @@ const sv = {
   'card.streak': '{n} i rad',
   'card.avgDiff': 'Snitt {n} år fel',
   'card.songs': '{n} låtar · {list}',
+  'online.moreSettings': 'Fler inställningar',
+  'common.info': 'Mer info',
   'online.shareHint': 'Skicka länken eller låt vännerna skanna QR-koden. Man kan också välja ”{join}” och skriva koden.',
   'online.listIs': 'Låtlista:',
   'online.players': 'Spelare ({n})',
