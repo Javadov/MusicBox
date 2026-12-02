@@ -160,7 +160,7 @@ const LABELS: Record<string, string> = {
   lobby: 'Lobby', loading: 'Laddar låt', listen: 'Under låten', reveal: 'Svaret visas', final: 'Slutresultat',
   ios_shown: 'iPhone: instruktion visad', button_shown: 'Android: knapp visad', inapp_shown: 'Inbyggd webbläsare',
   accepted: 'Installerade', declined: 'Avböjde', dismissed: 'Stängde rutan',
-  home: 'Startsidan', host: 'Skapa rum', join: 'Gå med', profile: 'Profil', local: 'En mobil',
+  home: 'Startsidan', daily: 'Dagens 5 låtar', host: 'Skapa rum', join: 'Gå med', profile: 'Profil', local: 'En mobil',
   off: 'Inget lagläge', pairs: 'Två och två', two: 'Två lag',
   'login_start:google': 'Tryckte Google', 'login_start:apple': 'Tryckte Apple', 'login:google': 'Inloggad med Google',
   'login:apple': 'Inloggad med Apple', 'login:email': 'Inloggad med e-post', 'otp_sent:new_email': 'Kod skickad (ny e-post)',
@@ -177,7 +177,7 @@ const label = (k: string) => LABELS[k] ?? k
 const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) => string; warn?: boolean }> = {
   app_open: {
     icon: '📱',
-    text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}${d.ref === 'invite' ? ' via inbjudningslänk' : d.ref === 'card' ? ' via ett delat resultatkort' : ''}`,
+    text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}${d.ref === 'invite' ? ' via inbjudningslänk' : d.ref === 'card' ? ' via ett delat resultatkort' : d.ref === 'daily' ? ' via ett delat dagsresultat' : ''}`,
   },
   invite: { icon: '💌', text: (d) => (d.method === 'qr' ? 'Visade QR-koden' : d.method === 'shared' ? 'Delade inbjudningslänken' : d.method === 'copied' ? 'Kopierade inbjudningslänken' : 'Avbröt inbjudan') },
   share_result: { icon: '🖼️', text: (d) => (d.method === 'share' ? 'Delade resultatkortet' : 'Sparade resultatkortet') },
@@ -213,6 +213,10 @@ const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) =
   otp_failed: { icon: '⚠️', text: (d) => `${d.step === 'verify' ? 'Fel kod' : 'Kod kunde inte skickas'}: ${d.error}`, warn: true },
   keep_playing: { icon: '🎮', text: () => 'Spelade vidare innan koden' },
   logout: { icon: '👋', text: () => 'Loggade ut' },
+  daily_started: { icon: '🗓️', text: (d) => `Började Dagens 5 låtar #${d.day}` },
+  daily_finished: { icon: '🏁', text: (d) => `Dagens 5 låtar #${d.day}: ${d.score} p ${String(d.grid ?? '').replace(/./g, (c) => ({ '0': '🎯', '1': '🟩', '2': '🟨', '3': '🟧', '4': '🟥' } as Record<string, string>)[c] ?? '⬛')}${Number(d.streak) > 1 ? ` · 🔥 ${d.streak}` : ''}` },
+  daily_share: { icon: '📣', text: (d) => (d.method === 'shared' ? 'Delade dagens resultat' : d.method === 'copied' ? 'Kopierade dagens resultat' : 'Avbröt delning') },
+  daily_saved: { icon: '⚠️', text: (d) => `Dagens resultat sparades inte: ${d.error}`, warn: true },
   match_saved: {
     icon: '💾',
     text: (d) => (d.ok ? `Matchen sparades${d.host ? ' (värd)' : ''}` : `Matchen sparades INTE${d.host ? ' (värd)' : ''}: ${d.error}`),

@@ -7,12 +7,13 @@ import Home from './views/Home.vue'
 import LocalGame from './views/LocalGame.vue'
 import OnlineGame from './views/OnlineGame.vue'
 import Profile from './views/Profile.vue'
+import DailyGame from './views/DailyGame.vue'
 import { auth, initAuth } from './lib/auth'
 import { loadAvatar } from './lib/avatar'
 import type { Session } from './lib/session'
 import { takeLinkParams } from './lib/share'
 
-type View = 'home' | 'local' | 'host' | 'join' | 'profile'
+type View = 'home' | 'local' | 'host' | 'join' | 'profile' | 'daily'
 
 // Inbjudningslänk (?join=1234) eller länk från ett resultatkort (?ref=card)
 const link = takeLinkParams()
@@ -36,7 +37,7 @@ let savedName: string | undefined
 try { savedName = localStorage.getItem('ag-name') || undefined } catch { /* */ }
 setWho({ name: savedName, avatar: loadAvatar() })
 watch(view, (v, old) => {
-  setWho({ view: v, ...(v === 'home' || v === 'profile' ? { room: null } : {}) })
+  setWho({ view: v, ...(v === 'home' || v === 'profile' || v === 'daily' ? { room: null } : {}) })
   if (old) track('view', { view: v, from: old })
 }, { immediate: true })
 watch(
@@ -73,6 +74,7 @@ watch(
   <Home v-if="view === 'home'" @go="go($event)" @resume="go($event.host ? 'host' : 'join', $event)" />
   <LocalGame v-else-if="view === 'local'" @exit="go('home')" />
   <Profile v-else-if="view === 'profile'" @exit="go('home')" />
+  <DailyGame v-else-if="view === 'daily'" @exit="go('home')" />
   <OnlineGame v-else :key="view" :mode="view" :resume="resume" :invite="invite" @exit="go('home')" @profile="go('profile')" />
 
   <div v-if="needRefresh && view !== 'home'" class="update" role="status">

@@ -84,5 +84,21 @@ $$;
 revoke all on function public.leaderboard(timestamptz, uuid[], int) from public, anon, authenticated;
 grant execute on function public.leaderboard(timestamptz, uuid[], int) to service_role;
 
+-- Dagens 5 låtar: ett resultat per konto och dag (det första gäller)
+create table if not exists public.daily_results (
+  day int not null,                 -- dag 1 = 2 december 2026
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text,
+  avatar text,
+  score int not null,               -- 0–500
+  grid text not null,               -- en kod per låt: 0 exakt, 1 ≤2 år, 2 ≤5, 3 ≤10, 4 mer, x ingen gissning
+  created_at timestamptz not null default now(),
+  primary key (day, user_id)
+);
+create index if not exists daily_results_day_score_idx on public.daily_results (day, score desc);
+alter table public.daily_results enable row level security;
+revoke all on public.daily_results from anon, authenticated;
+grant select, insert, update, delete on public.daily_results to service_role;
+
 -- Be API:et läsa in tabellerna direkt (annars: "Could not find the table … in the schema cache")
 notify pgrst, 'reload schema';

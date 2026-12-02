@@ -10,8 +10,9 @@ import { clearSession, loadSession, type Session } from '../lib/session'
 import { t } from '../i18n'
 import { isGuest } from '../lib/auth'
 import { track } from '../lib/analytics'
+import { dayNumber, gridEmoji, gridOf, isDone, loadState, scoreOf, streak } from '../lib/daily'
 import { motionSupported, requestMotion, saveTilt, tiltSaved } from '../lib/motion'
-const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile']; resume: [session: Session] }>()
+const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile' | 'daily']; resume: [session: Session] }>()
 const online = !!supabase
 /** året i tidspanoramat på startsidan */
 const year = ref(1989)
@@ -34,6 +35,21 @@ async function firstTouch() {
   if (!resumeTilt || tilt.value) return
   tilt.value = await requestMotion()
 }
+// ---------- Dagens 5 låtar ----------
+const today = dayNumber()
+const daily = loadState(today)
+const dailyDone = isDone(daily)
+const dailyStreak = streak()
+const dailySub = dailyDone
+  ? `${t('daily.doneShort', { n: scoreOf(daily) })} · ${gridEmoji(gridOf(daily))}`
+  : daily.guesses.length
+    ? t('daily.continue')
+    : dailyStreak > 1 ? t('daily.keepStreak', { n: dailyStreak }) : t('daily.sub')
+function openDaily() {
+  unlockAudio() // i samma tryck, annars tillåter iOS inte ljud
+  emit('go', 'daily')
+}
+
 /** Lokalt läge (en mobil) – koden finns kvar, slå på igen här när det ska visas */
 const SHOW_LOCAL = false
 
@@ -78,6 +94,14 @@ function forget() {
     </div>
 
     <div class="stack">
+      <button id="btn-daily" class="daily" :class="{ done: dailyDone }" @click="openDaily">
+        <span class="d-icon" aria-hidden="true">{{ dailyDone ? '✅' : '🎵' }}</span>
+        <span class="d-text">
+          <strong>{{ t('daily.title') }} <span class="d-num">#{{ today }}</span></strong>
+          <span class="d-sub">{{ dailySub }}</span>
+        </span>
+        <svg class="d-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </button>
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
       <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
       <button id="btn-host" class="btn" :class="{ pink: SHOW_LOCAL }" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">{{ t('home.host') }}</button>
@@ -116,6 +140,19 @@ function forget() {
 .icon-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .icon-btn.in { color: var(--gold); }
 .hero { display: flex; justify-content: center; }
+/* Dagens 5 låtar: ett kort-likt val ovanför rumsknapparna */
+.daily {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left;
+  border: 0; border-radius: 18px; cursor: pointer; color: var(--ink);
+  background: linear-gradient(120deg, rgba(255, 92, 138, .22), rgba(255, 181, 71, .16)); box-shadow: inset 0 0 0 2px rgba(255, 92, 138, .45);
+}
+.daily.done { background: var(--card); box-shadow: inset 0 0 0 2px var(--line); }
+.d-icon { font-size: 28px; line-height: 1; }
+.d-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-text strong { font: 800 16px Inter, sans-serif; }
+.d-num { color: var(--muted); font-weight: 700; }
+.d-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-arrow { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .brand { display: flex; justify-content: center; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
 .resume { border: 2px solid var(--gold); gap: 12px; }

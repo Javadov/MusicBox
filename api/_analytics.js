@@ -6,11 +6,11 @@ export const EVENT_TYPES = new Set([
   'app_open', 'install', 'room_created', 'room_joined', 'join_failed', 'game_started', 'game_finished',
   'left', 'error', 'audio_blocked', 'reconnect', 'resumed', 'outdated', 'token', 'local_started', 'local_finished',
   'heartbeat', 'ping', 'hidden', 'view', 'tilt', 'timeline_drag', 'avatar_set', 'renamed', 'profile', 'profile_tab',
-  'board', 'match_saved', 'invite', 'share_result', 'login_start', 'login', 'otp_sent', 'otp_failed', 'logout', 'keep_playing',
+  'board', 'match_saved', 'invite', 'share_result', 'daily_started', 'daily_finished', 'daily_share', 'daily_saved', 'login_start', 'login', 'otp_sent', 'otp_failed', 'logout', 'keep_playing',
 ])
 /** Händelser som bara uppdaterar "Online nu" / live-rummen och inte sparas i historiken */
 export const PRESENCE_ONLY = new Set(['ping', 'heartbeat', 'hidden'])
-const VIEWS = new Set(['home', 'host', 'join', 'profile', 'local'])
+const VIEWS = new Set(['home', 'host', 'join', 'profile', 'local', 'daily'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_EVENTS = 40
 const str = (v, max = 64) => (typeof v === 'string' ? v.slice(0, max) : null)

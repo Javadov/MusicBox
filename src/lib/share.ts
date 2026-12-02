@@ -26,14 +26,14 @@ export function takeLinkParams(): { join: string | null; ref: string | null } {
 export async function shareLink(url: string, text: string): Promise<'shared' | 'copied' | 'cancelled'> {
   if (navigator.share) {
     try {
-      await navigator.share({ text, url })
+      await navigator.share(url ? { text, url } : { text })
       return 'shared'
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return 'cancelled'
     }
   }
   try {
-    await navigator.clipboard.writeText(`${text} ${url}`)
+    await navigator.clipboard.writeText(url ? `${text} ${url}` : text)
   } catch {
     /* äldre webbläsare – inget mer att göra */
   }
