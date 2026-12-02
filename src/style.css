@@ -5,7 +5,7 @@ COLOUR: djup bläcklila mark #15112B, ljus text #F3F1FA, bärnsten #FFB547 (på 
 TYPE: Unbounded (rubriker, ordmärke) + Inter (text).
 LAYOUT: en kolumn för mobil, skivan överst, reglaget i tumzonen längst ner.
 */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Unbounded:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Unbounded:wght@600;700;800&family=Tilt+Neon&display=swap');
 
 :root {
   --bg: #15112b;

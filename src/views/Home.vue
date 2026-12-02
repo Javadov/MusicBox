@@ -212,8 +212,8 @@ function forget() {
   position: absolute; bottom: 0; width: 48px; height: 48px; border: 0; padding: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center; color: var(--muted);
 }
-.foot-l { left: 18%; }
-.foot-r { right: 18%; }
+.foot-l { left: calc(50% - 76px); }
+.foot-r { right: calc(50% - 76px); }
 .round svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .round.in { color: var(--gold); }
 .me { font-size: 28px; line-height: 1; }

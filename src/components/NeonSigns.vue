@@ -47,7 +47,6 @@ const ARROW = 'M6 40 L40 6 L40 20 L194 20 Q198 20 198 24 L198 56 Q198 60 194 60 
   <div class="wall" :class="{ disabled }" @pointerdown="down" @pointerup="up">
     <button id="btn-host" class="neon host" :class="{ lit: going === 'host' }" :disabled="disabled" @click="tap('host')">
       <svg class="tube" viewBox="0 0 204 80" aria-hidden="true">
-        <path class="acrylic" :d="ARROW" />
         <path class="glow" :d="ARROW" />
         <path class="core" :d="ARROW" />
       </svg>
@@ -56,8 +55,7 @@ const ARROW = 'M6 40 L40 6 L40 20 L194 20 Q198 20 198 24 L198 56 Q198 60 194 60 
     <button id="btn-join" class="neon join" :class="{ lit: going === 'join' }" :disabled="disabled" @click="tap('join')">
       <svg class="tube" viewBox="0 0 204 80" aria-hidden="true">
         <g transform="translate(204 0) scale(-1 1)">
-          <path class="acrylic" :d="ARROW" />
-          <path class="glow" :d="ARROW" />
+            <path class="glow" :d="ARROW" />
           <path class="core" :d="ARROW" />
         </g>
       </svg>
@@ -68,43 +66,31 @@ const ARROW = 'M6 40 L40 6 L40 20 L194 20 Q198 20 198 24 L198 56 Q198 60 194 60 
 </template>
 
 <style scoped>
-/* Väggen: mörka paneler som får färg av neonljuset */
+/* Bara rören lyser – ingen vägg eller platta bakom */
 .wall {
-  position: relative; flex: none; height: 252px; margin: 0 -18px; padding: 0 18px;
+  position: relative; flex: none; height: 254px; margin-top: 14px;
   touch-action: pan-y; user-select: none; -webkit-user-select: none;
-}
-.wall::before {
-  content: ''; position: absolute; inset: -30px 0 0; pointer-events: none; z-index: 0;
-  background:
-    radial-gradient(46% 34% at 30% 26%, rgba(255, 181, 71, .16), transparent 70%),
-    radial-gradient(46% 34% at 70% 62%, rgba(79, 195, 255, .14), transparent 70%),
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, .10) 0 1px, transparent 1px 88px);
-  -webkit-mask-image: radial-gradient(80% 70% at 50% 45%, #000 40%, transparent 100%);
-  mask-image: radial-gradient(80% 70% at 50% 45%, #000 40%, transparent 100%);
 }
 .disabled { opacity: .5; }
 
 .neon {
-  position: absolute; z-index: 1; width: min(74%, 290px); aspect-ratio: 204 / 80; padding: 0; border: 0; background: none;
+  position: absolute; z-index: 1; width: min(64%, 250px); aspect-ratio: 204 / 80; padding: 0; border: 0; background: none;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
   --c: #ffb547; --txt: #ff5c8a;
 }
 .neon:disabled { cursor: default; }
-.host { left: 18px; top: 4px; animation: on 1.6s .2s both; }
-.join { right: 18px; top: 104px; --c: #4fc3ff; --txt: #ff5fd2; animation: on 1.6s .55s both; }
+.host { left: 4%; top: 6px; rotate: -4deg; animation: on 1.6s .2s both; }
+.join { right: 4%; top: 100px; rotate: 3deg; --c: #4fc3ff; --txt: #ff5fd2; animation: on 1.6s .55s both; }
 
 .tube { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tube path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-/* genomskinlig akrylskiva bakom röret */
-.acrylic { stroke: rgba(255, 255, 255, .07); stroke-width: 14; fill: rgba(255, 255, 255, .025) !important; }
 /* färgat sken + vit-varm kärna = neonrör */
 .glow { stroke: var(--c); stroke-width: 6; filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 12px var(--c)); opacity: .9; }
 .core { stroke: #fff6ea; stroke-width: 1.8; }
 
 .label {
   position: absolute; top: 25%; bottom: 25%; display: grid; place-items: center; white-space: nowrap;
-  font: 600 clamp(17px, 5vw, 21px)/1 Inter, sans-serif; letter-spacing: .02em; color: #fff0f6;
+  font: 400 clamp(18px, 5.4vw, 22px)/1 'Tilt Neon', Inter, sans-serif; letter-spacing: .03em; color: #fff0f6;
   text-shadow: 0 0 2px #fff, 0 0 6px var(--txt), 0 0 14px var(--txt), 0 0 28px var(--txt);
 }
 .host .label { left: 21%; right: 4%; }
