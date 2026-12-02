@@ -205,10 +205,14 @@ const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) =
   otp_failed: { icon: '⚠️', text: (d) => `${d.step === 'verify' ? 'Fel kod' : 'Kod kunde inte skickas'}: ${d.error}`, warn: true },
   keep_playing: { icon: '🎮', text: () => 'Spelade vidare innan koden' },
   logout: { icon: '👋', text: () => 'Loggade ut' },
+  match_saved: {
+    icon: '💾',
+    text: (d) => (d.ok ? `Matchen sparades${d.host ? ' (värd)' : ''}` : `Matchen sparades INTE${d.host ? ' (värd)' : ''}: ${d.error}`),
+  },
 }
 const describe = (e: Ev) => EVENT[e.type]?.text(e.data) ?? `${e.type} ${short(e.data)}`
 const iconOf = (e: Ev) => EVENT[e.type]?.icon ?? '•'
-const isWarn = (e: Ev) => !!EVENT[e.type]?.warn || (e.type === 'profile' && e.data.ok === false)
+const isWarn = (e: Ev) => !!EVENT[e.type]?.warn || (['profile', 'match_saved'].includes(e.type) && e.data.ok === false)
 const short = (d: Record<string, unknown>) =>
   Object.entries(d).filter(([k]) => k !== 'os').map(([k, v]) => `${k}: ${v}`).join(' · ')
 

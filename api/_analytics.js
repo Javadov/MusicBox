@@ -6,7 +6,7 @@ export const EVENT_TYPES = new Set([
   'app_open', 'install', 'room_created', 'room_joined', 'join_failed', 'game_started', 'game_finished',
   'left', 'error', 'audio_blocked', 'reconnect', 'resumed', 'outdated', 'token', 'local_started', 'local_finished',
   'heartbeat', 'ping', 'hidden', 'view', 'tilt', 'timeline_drag', 'avatar_set', 'renamed', 'profile', 'profile_tab',
-  'board', 'login_start', 'login', 'otp_sent', 'otp_failed', 'logout', 'keep_playing',
+  'board', 'match_saved', 'login_start', 'login', 'otp_sent', 'otp_failed', 'logout', 'keep_playing',
 ])
 /** Händelser som bara uppdaterar "Online nu" / live-rummen och inte sparas i historiken */
 export const PRESENCE_ONLY = new Set(['ping', 'heartbeat', 'hidden'])

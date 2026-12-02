@@ -57,7 +57,11 @@ export const getBoard = (scope: 'week' | 'friends') => (track('board', { scope }
 const REPORTED = 'ag-reported'
 /** Sparar matchen i historiken – en gång per match och telefon. Misslyckas tyst (spelet påverkas aldrig). */
 export async function reportMatch(s: RoomState, me: { id: string; name: string }, host: boolean, room: string) {
-  if (!s.matchId || s.phase !== 'final' || !s.players.some((p) => p.id === me.id)) return
+  if (!s.matchId || s.phase !== 'final') return
+  if (!s.players.some((p) => p.id === me.id)) {
+    track('match_saved', { host, ok: false, error: 'not_in_players' }, room)
+    return
+  }
   let done: string[] = []
   try { done = JSON.parse(localStorage.getItem(REPORTED) ?? '[]') } catch { /* */ }
   if (done.includes(s.matchId)) return
@@ -76,7 +80,9 @@ export async function reportMatch(s: RoomState, me: { id: string; name: string }
   try {
     await call('/api/match', { method: 'POST', body: JSON.stringify(body) })
     localStorage.setItem(REPORTED, JSON.stringify([...done, s.matchId].slice(-50)))
-  } catch {
-    /* inget konto eller ingen databas – spelet fungerar ändå */
+    track('match_saved', { host, ok: true }, room)
+  } catch (e) {
+    // inget konto eller ingen databas – spelet fungerar ändå, men adminpanelen får veta varför
+    track('match_saved', { host, ok: false, error: e instanceof Error ? e.message : String(e) }, room)
   }
 }

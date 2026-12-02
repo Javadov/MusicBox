@@ -83,3 +83,6 @@ as $$
 $$;
 revoke all on function public.leaderboard(timestamptz, uuid[], int) from public, anon, authenticated;
 grant execute on function public.leaderboard(timestamptz, uuid[], int) to service_role;
+
+-- Be API:et läsa in tabellerna direkt (annars: "Could not find the table … in the schema cache")
+notify pgrst, 'reload schema';
