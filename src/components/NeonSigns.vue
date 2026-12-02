@@ -80,7 +80,7 @@ const ARROW = 'M6 40 L40 6 L40 20 L194 20 Q198 20 198 24 L198 56 Q198 60 194 60 
 }
 .neon:disabled { cursor: default; }
 .host { left: 4%; top: 6px; rotate: -4deg; animation: on 1.6s .2s both; }
-.join { right: 4%; top: 100px; rotate: 3deg; --c: #4fc3ff; --txt: #ff5fd2; animation: on 1.6s .55s both; }
+.join { right: 6%; top: 104px; width: min(54%, 212px); rotate: 3deg; --c: #4fc3ff; --txt: #ff5fd2; animation: on 1.6s .55s both; }
 
 .tube { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tube path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -90,10 +90,11 @@ const ARROW = 'M6 40 L40 6 L40 20 L194 20 Q198 20 198 24 L198 56 Q198 60 194 60 
 
 .label {
   position: absolute; top: 25%; bottom: 25%; display: grid; place-items: center; white-space: nowrap;
-  font: 400 clamp(18px, 5.4vw, 22px)/1 'Tilt Neon', Inter, sans-serif; letter-spacing: .03em; color: #fff0f6;
+  font: 400 clamp(17px, 5.2vw, 22px)/1 'Tilt Neon', Inter, sans-serif; letter-spacing: .03em; color: #fff0f6;
   text-shadow: 0 0 2px #fff, 0 0 6px var(--txt), 0 0 14px var(--txt), 0 0 28px var(--txt);
 }
 .host .label { left: 21%; right: 4%; }
+.join .label { font-size: clamp(15px, 4.4vw, 19px); }
 .join .label { left: 4%; right: 21%; }
 
 /* tryck: skylten lyser starkare */

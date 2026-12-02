@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 import PanoramaTimeline from '../components/PanoramaTimeline.vue'
 import Logo from '../components/Logo.vue'
 import NeonSigns from '../components/NeonSigns.vue'
@@ -13,7 +13,7 @@ import { isGuest } from '../lib/auth'
 import { loadAvatar } from '../lib/avatar'
 import { track } from '../lib/analytics'
 import { disablePush, enablePush, push, pushNeedsInstall, pushSupported, type PushResult } from '../lib/push'
-import { DAILY_SONGS, dayNumber, gridOf, isDone, loadState, msToNext, scoreOf, streak } from '../lib/daily'
+import { DAILY_SONGS, dayNumber, gridOf, isDone, loadState, scoreOf, streak } from '../lib/daily'
 import { motionSupported, requestMotion, saveTilt, tiltSaved } from '../lib/motion'
 const emit = defineEmits<{ go: [view: 'local' | 'host' | 'join' | 'profile' | 'daily']; resume: [session: Session] }>()
 const online = !!supabase
@@ -56,22 +56,12 @@ const dailyDone = isDone(daily)
 const dailyStreak = streak()
 /** en ruta per låt: kod (0–4, x) för spelade, tom för ospelade */
 const cells = Array.from({ length: DAILY_SONGS }, (_, i) => gridOf(daily)[i] ?? '')
-const countdown = ref('')
-function tick() {
-  const ms = msToNext()
-  const h = Math.floor(ms / 36e5)
-  const m = Math.floor((ms % 36e5) / 6e4)
-  countdown.value = h ? `${h} h ${m} min` : `${m} min`
-}
-tick()
-const timer = setInterval(tick, 30_000)
-onBeforeUnmount(() => clearInterval(timer))
-const dailySub = () =>
-  dailyDone
-    ? `${scoreOf(daily)} ${t('common.pointsShort')} · ${t('daily.next', { time: countdown.value })}`
-    : daily.guesses.length
-      ? t('daily.continue')
-      : dailyStreak > 1 ? t('daily.keepStreak', { n: dailyStreak }) : t('daily.sub')
+/** kort status i pillen: poäng (klar), "Fortsätt" (påbörjad) eller svit */
+const dailyStatus = dailyDone
+  ? `${scoreOf(daily)} ${t('common.pointsShort')}`
+  : daily.guesses.length
+    ? t('daily.continue')
+    : dailyStreak > 1 ? `🔥 ${dailyStreak}` : ''
 function openDaily() {
   unlockAudio() // i samma tryck, annars tillåter iOS inte ljud
   emit('go', 'daily')
@@ -147,10 +137,8 @@ function forget() {
         <span class="cells" aria-hidden="true">
           <i v-for="(c, i) in cells" :key="i" :class="c ? `c${c}` : ''" />
         </span>
-        <span class="d-text">
-          <strong>{{ t('daily.title') }} <span class="d-num">#{{ today }}</span></strong>
-          <span class="d-sub">{{ dailySub() }}</span>
-        </span>
+        <span class="d-title">{{ t('daily.title') }}</span>
+        <span v-if="dailyStatus" class="d-status">{{ dailyStatus }}</span>
         <svg class="d-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
@@ -230,27 +218,26 @@ function forget() {
 
 .actions { gap: 10px; }
 
-/* Dagens 5 låtar: en lugn rad – fem rutor visar hur det gick */
+/* Dagens 5 låtar: en smal pill på en rad, centrerad */
 .daily {
-  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 14px 12px 16px; text-align: left;
-  border: 0; border-radius: 18px; cursor: pointer; color: var(--ink);
-  background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line);
+  align-self: center; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; height: 44px; padding: 0 12px 0 16px;
+  border: 0; border-radius: 999px; cursor: pointer; color: var(--ink); white-space: nowrap;
+  background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px var(--line);
 }
-.daily:not(.done) { box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .45); }
-.cells { display: grid; grid-template-columns: repeat(5, 8px); gap: 3px; flex: none; }
-.cells i { width: 8px; height: 22px; border-radius: 3px; background: rgba(255, 255, 255, .1); }
+.daily:not(.done) { box-shadow: inset 0 0 0 1px rgba(255, 181, 71, .4); }
+.daily:active { transform: scale(.97); }
+.cells { display: grid; grid-template-columns: repeat(5, 5px); gap: 2px; flex: none; }
+.cells i { width: 5px; height: 14px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
 /* en färg (guld) – starkare ju närmare året */
 .cells .c0 { background: var(--gold); }
 .cells .c1 { background: rgba(255, 181, 71, .72); }
 .cells .c2 { background: rgba(255, 181, 71, .45); }
 .cells .c3 { background: rgba(255, 181, 71, .25); }
 .cells .c4 { background: rgba(255, 255, 255, .16); }
-.cells .cx { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); }
-.d-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.d-text strong { font: 700 16px Inter, sans-serif; }
-.d-num { color: var(--muted); font-weight: 600; }
-.d-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.d-arrow { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cells .cx { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.d-title { font: 600 15px Inter, sans-serif; overflow: hidden; text-overflow: ellipsis; }
+.d-status { font: 600 13px Inter, sans-serif; color: var(--gold); }
+.d-arrow { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .resume { border: 2px solid var(--gold); gap: 12px; }
 /* Två knappar sida vid sida: "Gå tillbaka" lite bredare, texten bryts aldrig */
