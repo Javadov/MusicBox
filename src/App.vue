@@ -112,6 +112,8 @@ watch(
 </template>
 
 <style scoped>
+/* Omslaget runt varje sida: samma luft mellan delarna som #app ger (rubrik, kort, knappar) */
+.face { flex: 1; display: flex; flex-direction: column; gap: 18px; }
 /* ---------- Kubvändningen ----------
    Under vändningen ligger båda sidorna fast över hela skärmen (samma mått och marginaler som #app),
    och varje sida vrids runt sin kant så att de ser ut som två sidor av samma kub. */
