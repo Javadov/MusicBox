@@ -22,6 +22,8 @@ import { verdict, yearDiff } from '../lib/game'
 import { APP_VERSION, CODE_LENGTH, clipLength, guessWindow, makeCode, useRoom } from '../lib/room'
 import { forceUpdate } from '../lib/install'
 import { flush, setWho, track } from '../lib/analytics'
+import QrCode from '../components/QrCode.vue'
+import { inviteUrl, shareLink } from '../lib/share'
 import { locale } from '../i18n'
 import ListSelect from '../components/ListSelect.vue'
 import { listName, t } from '../i18n'
@@ -29,14 +31,14 @@ import { DEFAULT_LIST, getList, type ListId } from '../lib/songs'
 import { useNow } from '../lib/useNow'
 import { clearSession, saveSession, touchSession, type Session } from '../lib/session'
 
-const props = defineProps<{ mode: 'host' | 'join'; resume?: Session | null }>()
+const props = defineProps<{ mode: 'host' | 'join'; resume?: Session | null; /** rumskod från en inbjudningslänk */ invite?: string | null }>()
 const emit = defineEmits<{ exit: []; profile: [] }>()
 const isHost = props.mode === 'host'
 
 let savedName = ''
 try { savedName = localStorage.getItem('ag-name') ?? '' } catch { /* */ }
 const name = ref(props.resume?.name ?? savedName)
-const code = ref(props.resume?.code ?? (isHost ? makeCode() : ''))
+const code = ref(props.resume?.code ?? props.invite ?? (isHost ? makeCode() : ''))
 
 /** Lämnar med flit (← Lämna / Till start) – glöm spelet så det inte erbjuds igen på startsidan. */
 function exitGame() {
@@ -101,7 +103,7 @@ async function enter() {
   room.value = r
   r.onState.value = onState
   saveSession({ code: code.value.trim(), name: name.value.trim(), host: isHost })
-  track(props.resume ? 'resumed' : isHost ? 'room_created' : 'room_joined', { host: isHost }, code.value.trim())
+  track(props.resume ? 'resumed' : isHost ? 'room_created' : 'room_joined', { host: isHost, via: props.invite ? 'link' : 'typed' }, code.value.trim())
   setWho({ name: name.value.trim(), avatar: r.me.avatar, room: code.value.trim() })
   r.connect()
 }
@@ -253,6 +255,28 @@ function copyCode() {
   navigator.clipboard?.writeText(code.value).catch(() => {})
 }
 
+// ---------- Bjud in: länk via delningsmenyn och QR-kod ----------
+const showQr = ref(false)
+const inviteNote = ref('')
+async function invite() {
+  const res = await shareLink(inviteUrl(code.value), t('invite.text', { code: code.value }))
+  track('invite', { method: res, host: isHost }, code.value)
+  if (res === 'copied') {
+    inviteNote.value = t('invite.copied')
+    setTimeout(() => (inviteNote.value = ''), 2500)
+  }
+}
+function toggleQr() {
+  showQr.value = !showQr.value
+  if (showQr.value) track('invite', { method: 'qr', host: isHost }, code.value)
+}
+/** Till resultatkortet: mina siffror och matchens lista */
+const shareInfo = computed(() => {
+  const st = s.value
+  if (!st || !me.value) return undefined
+  return { stats: st.stats?.[me.value.id], songs: st.round || st.total, list: listName(getList(st.list).id) }
+})
+
 // ---------- Statistik (spelarna märker inget) ----------
 watch(
   () => room.value?.error.value?.key,
@@ -309,14 +333,17 @@ const connectingView = computed(() =>
   (!room.value && isHost && nameKnown.value) || (!!room.value && !room.value.error.value && (!room.value.connected.value || !s.value)),
 )
 onMounted(async () => {
-  if (!accountsOn || props.resume) return
+  if (props.resume) return
+  // Inbjudningslänk och aliaset är känt (även gäster) → rakt in i rummet
+  if (props.invite && name.value.trim()) return enter()
+  if (!accountsOn) return
   if (isHost && nameKnown.value) return enter()
   if (isGuest.value || name.value) return
   // inloggad på en ny enhet utan sparat alias: hämta det från profilen
   await initAuth()
   const m = await getMe().catch(() => null)
   if (!name.value && m?.profile.name) name.value = m.profile.name
-  if (isHost && nameKnown.value && !room.value) enter()
+  if ((isHost || props.invite) && nameKnown.value && !room.value) enter()
 })
 
 // ---------- Byt alias i lobbyn ----------
@@ -406,6 +433,20 @@ onBeforeUnmount(() => {
       <section class="card center stack">
         <p class="muted">{{ t('online.roomCode') }}</p>
         <button class="roomcode" @click="copyCode" :aria-label="t('online.copyCode')">{{ code }}</button>
+        <div class="invite-row">
+          <button id="invite" class="btn" @click="invite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
+            {{ t('invite.button') }}
+          </button>
+          <button id="show-qr" class="btn ghost qr-btn" :aria-pressed="showQr" :aria-label="t(showQr ? 'invite.hideQr' : 'invite.qr')" @click="toggleQr">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2 M14 18h2v2 M18 18h2v2h-2" /></svg>
+          </button>
+        </div>
+        <p v-if="inviteNote" class="small mint-text" role="status">{{ inviteNote }}</p>
+        <div v-if="showQr" class="qr-box">
+          <QrCode :text="inviteUrl(code)" :size="230" />
+          <p class="muted small">{{ t('invite.scan') }}</p>
+        </div>
         <p class="muted small">{{ t('online.shareHint', { join: t('home.join') }) }}</p>
         <p v-if="!isHost" class="small">{{ t('online.listIs') }} <strong>{{ getList(s.list).flag }} {{ listName(getList(s.list).id) }}</strong></p>
         <p v-if="!isHost && s.teamMode && s.teamMode !== 'off'" class="small">{{ t('teams.mode') }}: <strong>{{ t(`teams.${s.teamMode}` as MessageKey) }}</strong></p>
@@ -565,7 +606,7 @@ onBeforeUnmount(() => {
 
     <!-- SLUT -->
     <template v-else-if="s.phase === 'final'">
-      <FinalResults :players="s.players" :totals="s.totals" :teams="s.teams" :me-id="me?.id" :sound="hearsAudio" />
+      <FinalResults :players="s.players" :totals="s.totals" :teams="s.teams" :me-id="me?.id" :sound="hearsAudio" :share="inGame ? shareInfo : undefined" />
       <section v-if="accountsOn && isGuest && inGame && me" class="card stack save-card">
         <strong>{{ t('account.finalPrompt', { n: s.totals[me.id] ?? 0 }) }}</strong>
         <p class="muted small">{{ t('account.finalPromptText') }}</p>
@@ -581,6 +622,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.invite-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.invite-row .btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.invite-row svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.qr-btn { width: 56px; padding: 0; }
+.qr-btn[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.qr-box p { margin: 0; }
+.mint-text { color: var(--mint); margin: 0; font-weight: 700; }
 .name-row { display: flex; align-items: flex-end; gap: 12px; }
 .av-btn {
   width: 56px; height: 56px; flex: none; border-radius: 50%; border: 2px dashed var(--line); background: var(--bg2);

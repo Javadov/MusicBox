@@ -134,6 +134,9 @@ as $$
       from e where type in ('login_start', 'login', 'otp_sent', 'otp_failed', 'keep_playing', 'logout') group by 2
     union all select 'profile', coalesce(data->>'action', '?') || case when (data->>'ok')::boolean is false then ' (fel)' else '' end, count(*)
       from e where type = 'profile' group by 2
+    union all select 'ref', coalesce(data->>'ref', 'direct'), count(distinct device) from e where type = 'app_open' group by 2
+    union all select 'invite', coalesce(type || ':' || (data->>'method'), type), count(*) from e where type in ('invite', 'share_result') group by 2
+    union all select 'joinVia', coalesce(data->>'via', 'typed'), count(*) from e where type = 'room_joined' group by 2
     union all select 'teamMode', coalesce(data->>'teamMode', 'off'), count(*) from e where type = 'game_started' group by 2
   ),
   -- tratt: unika telefoner som kommit så här långt

@@ -7,6 +7,10 @@ import Standings from './Standings.vue'
 import type { MessageKey } from '../i18n'
 import { t } from '../i18n'
 import { playFanfare } from '../lib/audio'
+import { defaultAvatar } from '../lib/avatar'
+import { drawResultCard } from '../lib/resultCard'
+import { appUrl, shareImage } from '../lib/share'
+import type { PlayerStats } from '../lib/room'
 
 const props = defineProps<{
   players: { id: string; name: string; avatar?: string }[]
@@ -16,6 +20,8 @@ const props = defineProps<{
   meId?: string
   /** spela fanfaren (online: bara på telefoner som har ljud på) */
   sound?: boolean
+  /** visa "Dela resultatet" (onlinespel): mina siffror och matchens lista */
+  share?: { stats?: Partial<PlayerStats>; songs: number; list: string }
 }>()
 
 interface Entry { id: string; name: string; total: number; place: number; members: { id: string; avatar?: string }[]; color?: string }
@@ -77,6 +83,37 @@ function countUp(id: string, total: number, ms = 1100) {
 }
 
 const points = (e: Entry) => (reduced ? e.total : (shown.value[e.id] ?? 0))
+
+// ---------- Dela resultatet som bild ----------
+const sharing = ref<'' | 'making' | 'saved'>('')
+async function shareResult() {
+  if (!props.share || sharing.value === 'making') return
+  sharing.value = 'making'
+  try {
+    const st = props.share.stats ?? {}
+    const highlights: string[] = []
+    if (st.exact) highlights.push(`🎯 ${t('card.exact', { n: st.exact })}`)
+    if ((st.bestStreak ?? 0) >= 2) highlights.push(`🔥 ${t('card.streak', { n: st.bestStreak! })}`)
+    if (st.guessed) highlights.push(`📏 ${t('card.avgDiff', { n: Math.round(((st.sumDiff ?? 0) / st.guessed) * 10) / 10 })}`)
+    const blob = await drawResultCard({
+      headline: headline.value,
+      podium: rows.value.slice(0, 3).map((e) => ({
+        name: e.name, total: e.total, place: e.place, color: e.color, mine: mine(e),
+        avatars: e.members.map((m) => m.avatar ?? defaultAvatar(m.id)),
+      })),
+      highlights,
+      subline: t('card.songs', { n: props.share.songs, list: props.share.list }),
+      cta: t('card.cta'),
+      host: location.host,
+    })
+    const myTotal = me.value?.total ?? rows.value[0]?.total ?? 0
+    const res = await shareImage(blob, 'panoram.png', `${t('card.text', { n: myTotal })} ${appUrl()}`)
+    sharing.value = res === 'saved' ? 'saved' : ''
+    if (res === 'saved') setTimeout(() => (sharing.value = ''), 2500)
+  } catch {
+    sharing.value = ''
+  }
+}
 
 // ---------- Konfetti ----------
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -192,10 +229,16 @@ onBeforeUnmount(() => {
       <h3>{{ t('final.players') }}</h3>
       <Standings :players="players" :totals="totals" :me-id="meId" />
     </section>
+    <button v-if="share" id="share-result" class="btn pink share-btn" :disabled="sharing === 'making'" @click="shareResult">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12 M7 8l5-5 5 5 M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
+      {{ sharing === 'making' ? t('share.making') : sharing === 'saved' ? t('share.saved') : t('share.result') }}
+    </button>
   </section>
 </template>
 
 <style scoped>
+.share-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; width: 100%; }
+.share-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .final { position: relative; display: flex; flex-direction: column; gap: 18px; }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
 .headline {

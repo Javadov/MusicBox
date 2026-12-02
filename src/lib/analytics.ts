@@ -95,6 +95,6 @@ if (enabled) {
 }
 
 /** Grundinfo när appen öppnas */
-export function trackOpen(lang: string) {
-  track('app_open', { standalone: isStandalone(), inApp: isInAppBrowser, lang, v: APP_VERSION })
+export function trackOpen(lang: string, ref?: string | null) {
+  track('app_open', { standalone: isStandalone(), inApp: isInAppBrowser, lang, v: APP_VERSION, ...(ref ? { ref } : {}) })
 }

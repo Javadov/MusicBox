@@ -10,18 +10,24 @@ import Profile from './views/Profile.vue'
 import { auth, initAuth } from './lib/auth'
 import { loadAvatar } from './lib/avatar'
 import type { Session } from './lib/session'
+import { takeLinkParams } from './lib/share'
 
 type View = 'home' | 'local' | 'host' | 'join' | 'profile'
 
+// Inbjudningslänk (?join=1234) eller länk från ett resultatkort (?ref=card)
+const link = takeLinkParams()
+/** rumskod från inbjudningslänken – appen öppnar "Gå med" direkt */
+const invite = ref<string | null>(link.join)
 // Språk utifrån landet besökaren är i (om spelaren inte själv valt språk)
-detectLocale().finally(() => trackOpen(locale.value))
+detectLocale().finally(() => trackOpen(locale.value, link.ref))
 // Konto i bakgrunden: gäster får tyst ett anonymt konto (historiken sparas), inloggade loggas in igen
 initAuth()
-const view = ref<View>('home')
+const view = ref<View>(invite.value ? 'join' : 'home')
 /** pågående spel att gå tillbaka till (från kortet på startsidan) */
 const resume = ref<Session | null>(null)
 function go(v: View, s: Session | null = null) {
   resume.value = s
+  invite.value = null
   view.value = v
 }
 
@@ -67,7 +73,7 @@ watch(
   <Home v-if="view === 'home'" @go="go($event)" @resume="go($event.host ? 'host' : 'join', $event)" />
   <LocalGame v-else-if="view === 'local'" @exit="go('home')" />
   <Profile v-else-if="view === 'profile'" @exit="go('home')" />
-  <OnlineGame v-else :key="view" :mode="view" :resume="resume" @exit="go('home')" @profile="go('profile')" />
+  <OnlineGame v-else :key="view" :mode="view" :resume="resume" :invite="invite" @exit="go('home')" @profile="go('profile')" />
 
   <div v-if="needRefresh && view !== 'home'" class="update" role="status">
     <span>{{ t('update.available') }}</span>

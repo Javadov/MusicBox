@@ -166,16 +166,24 @@ const LABELS: Record<string, string> = {
   'login:apple': 'Inloggad med Apple', 'login:email': 'Inloggad med e-post', 'otp_sent:new_email': 'Kod skickad (ny e-post)',
   'otp_sent:existing_email': 'Kod skickad (befintligt konto)', 'otp_failed:send': 'Kunde inte skicka kod',
   'otp_failed:verify': 'Fel kod', keep_playing: 'Spelade vidare före koden', logout: 'Loggade ut',
+  direct: 'Öppnade själv', invite: 'Inbjudningslänk', card: 'Resultatkort', link: 'Länk / QR', typed: 'Skrev koden',
+  'invite:shared': 'Delade länken', 'invite:copied': 'Kopierade länken', 'invite:qr': 'Visade QR-kod', 'invite:cancelled': 'Avbröt delning',
+  'share_result:share': 'Delade resultatkort', 'share_result:download': 'Sparade resultatkort',
   name: 'Bytte namn', avatar: 'Bytte avatar', code: 'Bytte vänkod', follow: 'La till vän', unfollow: 'Tog bort vän', delete: 'Raderade kontot',
 }
 const label = (k: string) => LABELS[k] ?? k
 
 /** Händelserna i klartext */
 const EVENT: Record<string, { icon: string; text: (d: Record<string, unknown>) => string; warn?: boolean }> = {
-  app_open: { icon: '📱', text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}` },
+  app_open: {
+    icon: '📱',
+    text: (d) => `Öppnade appen${d.standalone ? ' (installerad)' : ''}${d.inApp ? ' i inbyggd webbläsare' : ''}${d.ref === 'invite' ? ' via inbjudningslänk' : d.ref === 'card' ? ' via ett delat resultatkort' : ''}`,
+  },
+  invite: { icon: '💌', text: (d) => (d.method === 'qr' ? 'Visade QR-koden' : d.method === 'shared' ? 'Delade inbjudningslänken' : d.method === 'copied' ? 'Kopierade inbjudningslänken' : 'Avbröt inbjudan') },
+  share_result: { icon: '🖼️', text: (d) => (d.method === 'share' ? 'Delade resultatkortet' : 'Sparade resultatkortet') },
   view: { icon: '➡️', text: (d) => `${label(String(d.view))}` },
   room_created: { icon: '🏠', text: () => 'Skapade ett rum' },
-  room_joined: { icon: '🚪', text: () => 'Gick med i ett rum' },
+  room_joined: { icon: '🚪', text: (d) => `Gick med i ett rum${d.via === 'link' ? ' via länk' : ''}` },
   resumed: { icon: '↩️', text: () => 'Gick tillbaka till ett spel' },
   join_failed: { icon: '⚠️', text: (d) => `Kom inte in: ${label(String(d.key))}`, warn: true },
   game_started: {
@@ -298,6 +306,9 @@ const bars = (key: string) => {
 }
 const PANELS = [
   { key: 'country', title: 'Länder', note: 'unika telefoner' },
+  { key: 'ref', title: 'Kom via', note: 'unika telefoner' },
+  { key: 'invite', title: 'Inbjudningar & delningar', note: 'händelser' },
+  { key: 'joinVia', title: 'Gick med via', note: 'rum' },
   { key: 'os', title: 'Enheter', note: 'unika telefoner' },
   { key: 'app', title: 'App eller webbläsare', note: 'unika telefoner' },
   { key: 'view', title: 'Skärmar', note: 'besök' },
