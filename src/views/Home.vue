@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import PanoramaTimeline from '../components/PanoramaTimeline.vue'
 import Logo from '../components/Logo.vue'
+import SignPost from '../components/SignPost.vue'
 import LangSelect from '../components/LangSelect.vue'
 import InstallPrompt from '../components/InstallPrompt.vue'
 import { supabase } from '../lib/room'
@@ -135,8 +136,10 @@ function forget() {
     <InstallPrompt v-else />
 
     <div class="middle">
-      <PanoramaTimeline v-model="year" intro :tilt="tilt" @pointerdown.once="dragged" />
-      <p class="hint" :class="{ gone: !showHint }">{{ t('home.intro1') }}</p>
+      <div class="middle-in">
+        <PanoramaTimeline v-model="year" intro :tilt="tilt" @pointerdown.once="dragged" />
+        <p class="hint" :class="{ gone: !showHint }">{{ t('home.intro1') }}</p>
+      </div>
     </div>
 
     <div class="stack actions">
@@ -152,28 +155,16 @@ function forget() {
       </button>
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
       <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-      <!-- Spela: profil/inställningar i en smal kolumn, två stora rutor för rummen -->
-      <div class="play-row">
-        <div class="side">
-          <button v-if="online" id="btn-profile" class="round" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
-            <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
-          </button>
-          <button id="btn-settings" class="round" :aria-label="t('home.settings')" @click="openSheet">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-          </button>
-        </div>
-        <button id="btn-host" class="tile host" :disabled="!online" @click="unlockAudio(); $emit('go', 'host')">
-          <span class="t-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg></span>
-          <span class="eq" aria-hidden="true"><i v-for="n in 5" :key="n" :style="{ animationDelay: n * 110 + 'ms' }" /></span>
-          <span class="t-label">{{ t('home.host') }}</span>
+      <!-- Vägskylten: vänster = Skapa rum, höger = Gå med. Profil och inställningar i de tomma hörnen. -->
+      <SignPost :disabled="!online" @pick="(w) => $emit('go', w)">
+        <button v-if="online" id="btn-profile" class="round foot-l" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
+          <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>
         </button>
-        <button id="btn-join" class="tile join" :disabled="!online" @click="$emit('go', 'join')">
-          <span class="t-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5M4 12h11M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /></svg></span>
-          <span class="code" aria-hidden="true"><i class="cur" /><i /><i /><i /></span>
-          <span class="t-label">{{ t('home.join') }}</span>
+        <button id="btn-settings" class="round foot-r" :aria-label="t('home.settings')" @click="openSheet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
         </button>
-      </div>
+      </SignPost>
       <p v-if="!online" class="muted small center">{{ t('home.noOnline') }}</p>
     </div>
 
@@ -216,53 +207,24 @@ function forget() {
 .hero { display: flex; justify-content: center; }
 .brand { display: flex; justify-content: center; margin: 0; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
-/* Spela-raden: smal kolumn (profil, inställningar) + två stora rutor */
-.play-row { display: grid; grid-template-columns: 50px 1fr 1fr; gap: 10px; }
-.side { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+/* Profil och inställningar vid stolpens fot */
 .round {
-  width: 50px; height: 50px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  position: absolute; bottom: 0; width: 48px; height: 48px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
   background: rgba(255, 255, 255, .05); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line);
 }
+.foot-l { left: 6px; bottom: 6px; }
+/* inställningar i den tomma hörnan uppe till höger, profilen nere till vänster – skylten i mitten */
+.foot-r { right: 6px; top: 34px; bottom: auto; }
+/* Kortare skärmar: tidslinjen krymper lite så att allt får plats */
+/* Tidslinjen krymper efter hur mycket plats mitten får (små telefoner, installationsrutan) */
+.middle { container-type: size; }
+@container (max-height: 340px) { .middle-in { zoom: .85; } }
+@container (max-height: 290px) { .middle-in { zoom: .72; } }
+@container (max-height: 245px) { .middle-in { zoom: .58; } }
+@container (max-height: 195px) { .middle-in { zoom: .45; } }
 .round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .round.in { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
 .me { font-size: 24px; line-height: 1; }
-
-.tile {
-  position: relative; overflow: hidden; min-width: 0; height: 120px; padding: 14px; border: 0; border-radius: 24px; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left;
-  transition: transform .12s, box-shadow .12s;
-}
-.tile:disabled { opacity: .45; cursor: default; }
-.t-label { font: 800 17px/1.15 Inter, sans-serif; position: relative; }
-.t-icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; position: relative; }
-.t-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-
-/* Skapa rum: guld, med ljudvågsstaplar som andas (som i loggan) */
-.host {
-  color: #15112b; background: linear-gradient(150deg, #ffc768 0%, #ffb547 55%, #f6a12c 100%);
-  box-shadow: 0 6px 0 #e8930c, inset 0 1px 0 rgba(255, 255, 255, .5);
-}
-.host:active { transform: translateY(4px); box-shadow: 0 2px 0 #e8930c; }
-.host .t-icon { background: rgba(21, 17, 43, .12); }
-.eq { position: absolute; top: 18px; right: 16px; display: flex; align-items: center; gap: 4px; height: 34px; }
-.eq i { width: 5px; border-radius: 3px; background: rgba(21, 17, 43, .22); animation: eq 1.8s ease-in-out infinite; }
-.eq i:nth-child(1) { height: 14px; } .eq i:nth-child(2) { height: 26px; } .eq i:nth-child(3) { height: 34px; background: rgba(21, 17, 43, .5); }
-.eq i:nth-child(4) { height: 22px; } .eq i:nth-child(5) { height: 12px; }
-@keyframes eq { 50% { transform: scaleY(.55); } }
-
-/* Gå med: mörk, med fyra kodrutor där den första blinkar */
-.join {
-  color: var(--ink); background: linear-gradient(150deg, #2c2556 0%, #221c45 100%);
-  box-shadow: 0 6px 0 #120e26, inset 0 0 0 2px rgba(255, 255, 255, .1);
-}
-.join:active { transform: translateY(4px); box-shadow: 0 2px 0 #120e26, inset 0 0 0 2px rgba(255, 255, 255, .1); }
-.join .t-icon { background: rgba(255, 255, 255, .08); color: var(--gold); }
-.code { position: absolute; top: 24px; right: 14px; display: flex; gap: 4px; }
-.code i { width: 13px; height: 20px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22); }
-.code .cur { box-shadow: inset 0 0 0 1.5px var(--gold); position: relative; }
-.code .cur::after { content: ''; position: absolute; left: 5.5px; top: 5px; width: 2px; height: 10px; border-radius: 1px; background: var(--gold); animation: blink 1.1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .eq i, .code .cur::after { animation: none; } }
 
 .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
 .hint { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--muted); opacity: .8; transition: opacity .6s; }
