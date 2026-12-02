@@ -33,6 +33,8 @@ interface Stats {
 interface Payload {
   now: string; days: number; stats: Stats; live: LiveRoom[]
   online: Device[]; people: Device[]; newDevices: number; matches: Match[]
+  matchesError?: string | null
+  matchInfo?: { total?: number; last?: string | null; error?: string }
 }
 
 const TOKEN_KEY = 'ag-admin'
@@ -470,7 +472,14 @@ const feed = computed(() => (s.value?.recent ?? []).filter((e) => !typeFilter.va
                 </ol>
               </article>
             </div>
-            <p v-else class="muted small">Inga sparade matcher i perioden (kräver supabase/accounts.sql).</p>
+            <p v-else-if="data.matchesError || data.matchInfo?.error" class="error">Supabase: {{ data.matchesError || data.matchInfo?.error }}</p>
+            <p v-else-if="data.matchInfo?.total" class="muted small">
+              Inga matcher {{ days === 1 ? 'de senaste 24 timmarna' : `de senaste ${days} dagarna` }}.
+              Totalt {{ data.matchInfo.total }} sparade, senast {{ time(data.matchInfo.last!) }} – välj en längre period ovan.
+            </p>
+            <p v-else class="muted small">
+              Inga matcher sparade ännu. En match sparas när den spelats klart till slutresultatet (värden rapporterar allas poäng).
+            </p>
           </section>
         </template>
 

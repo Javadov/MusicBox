@@ -24,13 +24,14 @@ export async function GET(request) {
   const since = new Date(Date.now() - days * 864e5).toISOString()
   const liveSince = new Date(Date.now() - 90_000).toISOString()
   const onlineSince = new Date(Date.now() - ONLINE_MS).toISOString()
-  const [stats, live, online, people, fresh, matches] = await Promise.all([
+  const [stats, live, online, people, fresh, matches, matchInfo] = await Promise.all([
     client.rpc('admin_stats', { p_since: since }),
     client.from('live_rooms').select('*').gte('updated_at', liveSince).order('updated_at', { ascending: false }),
     client.from('devices').select('*').eq('active', true).gte('last_seen', onlineSince).order('last_seen', { ascending: false }),
     client.from('devices').select('*').gte('last_seen', since).order('last_seen', { ascending: false }).limit(300),
     client.from('devices').select('device', { count: 'exact', head: true }).gte('first_seen', since),
-    recentMatches(client, since),
+    recentMatches(client, since).catch((e) => ({ error: String(e?.message ?? e) })),
+    matchesInfo(client),
   ])
   // gamla rum städas bort i förbifarten
   client.from('live_rooms').delete().lt('updated_at', new Date(Date.now() - 864e5).toISOString()).then(() => {})
@@ -38,8 +39,20 @@ export async function GET(request) {
   if (error) return json({ error: `Supabase: ${error}. Har du kört supabase/analytics.sql (nya versionen)?` }, 500)
   return json({
     now: new Date().toISOString(), days, stats: stats.data, live: live.data, online: online.data,
-    people: people.data, newDevices: fresh.count ?? 0, matches,
+    people: people.data, newDevices: fresh.count ?? 0,
+    matches: Array.isArray(matches) ? matches : [], matchesError: Array.isArray(matches) ? null : matches.error,
+    matchInfo,
   })
+}
+
+/** Hur många matcher som finns sparade totalt och när den senaste spelades (felsökning när listan är tom) */
+async function matchesInfo(client) {
+  const [count, last] = await Promise.all([
+    client.from('matches').select('id', { count: 'exact', head: true }),
+    client.from('matches').select('finished_at').order('finished_at', { ascending: false }).limit(1).maybeSingle(),
+  ])
+  if (count.error) return { error: count.error.message }
+  return { total: count.count ?? 0, last: last.data?.finished_at ?? null }
 }
 
 /** Spelade matcher med alla spelare (från kontotabellerna – tom om accounts.sql inte körts) */
@@ -53,11 +66,13 @@ async function recentMatches(client, since, userId) {
   let q = client.from('matches').select('id, room, list, songs, players, finished_at').order('finished_at', { ascending: false }).limit(60)
   q = ids ? q.in('id', ids) : q.gte('finished_at', since)
   const m = await q
-  if (m.error || !m.data?.length) return []
+  if (m.error) throw new Error(m.error.message)
+  if (!m.data?.length) return []
   const rows = await client
     .from('match_players')
     .select('match_id, pid, user_id, name, total, place, exact, team, team_place')
     .in('match_id', m.data.map((x) => x.id))
+  if (rows.error) throw new Error(rows.error.message)
   const userIds = [...new Set((rows.data ?? []).map((r) => r.user_id).filter(Boolean))]
   const [profiles, devs] = userIds.length
     ? await Promise.all([
@@ -91,6 +106,6 @@ async function person(client, device) {
     client.from('events').select('at, type, room, country, name, data').eq('device', device).order('at', { ascending: false }).limit(400),
   ])
   if (d.error || events.error) return json({ error: `Supabase: ${d.error?.message || events.error?.message}` }, 500)
-  const matches = d.data?.user_id ? await recentMatches(client, null, d.data.user_id) : []
+  const matches = d.data?.user_id ? await recentMatches(client, null, d.data.user_id).catch(() => []) : []
   return json({ device: d.data, events: events.data, matches })
 }
