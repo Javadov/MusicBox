@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Vägskylten på startsidan: en skylt åt vänster (Skapa rum) och en åt höger (Gå med i rum).
-// Tryck på en skylt – eller svep åt det hållet – så svänger skylten runt stolpen och sidan öppnas.
+// Tryck på en skylt – eller svep åt det hållet – så vänder hela sidan som en kub åt det hållet (App.vue).
 import { ref } from 'vue'
 import { unlockAudio } from '../lib/audio'
 import { t } from '../i18n'
@@ -12,11 +12,8 @@ const going = ref<'host' | 'join' | null>(null)
 function pick(way: 'host' | 'join') {
   if (props.disabled || going.value) return
   if (way === 'host') unlockAudio() // i samma tryck, annars tillåter iOS inte ljud
-  going.value = way
-  setTimeout(() => {
-    emit('pick', way)
-    going.value = null
-  }, 420)
+  going.value = way // skylten trycks in en kort stund, sedan vänder sidan
+  setTimeout(() => emit('pick', way), 120)
 }
 
 // Svep: vänster → Skapa rum, höger → Gå med
@@ -45,7 +42,6 @@ function tap(way: 'host' | 'join') {
 <template>
   <div class="post-area" :class="{ disabled }" @pointerdown="down" @pointerup="up">
     <span class="post" aria-hidden="true" />
-    <span class="ground" aria-hidden="true" />
     <span class="wrap left" :class="{ go: going === 'host' }">
       <button id="btn-host" class="board host" :disabled="disabled" @click="tap('host')">
         <span class="label">{{ t('home.host') }}</span>
@@ -61,20 +57,17 @@ function tap(way: 'host' | 'join') {
 </template>
 
 <style scoped>
-.post-area { position: relative; height: 196px; flex: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.post-area { position: relative; height: 236px; flex: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .disabled { opacity: .5; }
 
 /* Stolpen och marken */
 .post {
-  position: absolute; left: 50%; top: 0; bottom: 14px; width: 16px; transform: translateX(-50%); border-radius: 4px 4px 2px 2px;
+  /* stolpen går ända ner till skärmkanten (startsidan klipper den där) */
+  position: absolute; left: 50%; top: 0; bottom: -80px; width: 16px; transform: translateX(-50%); border-radius: 4px 4px 2px 2px;
   background:
     repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 5px),
     linear-gradient(90deg, #6b4428, #8a5a34 45%, #5a3720);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
-}
-.ground {
-  position: absolute; left: 50%; bottom: 6px; width: 120px; height: 16px; transform: translateX(-50%); border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent);
 }
 
 /* Skyltarna: skuggan ligger på omslaget (clip-path klipper annars bort den) */
@@ -87,9 +80,8 @@ function tap(way: 'host' | 'join') {
 .left { right: calc(50% - 14px); top: 20px; transform-origin: 100% 50%; --tilt: -3deg; }
 .right { left: calc(50% - 14px); top: 102px; transform-origin: 0 50%; --tilt: 2.5deg; animation-delay: -2.5s; }
 .wrap { transform: rotate(var(--tilt)); }
-/* Svänger runt stolpen åt sitt håll */
-.left.go { animation: none; transform: perspective(700px) rotate(var(--tilt)) rotateY(-88deg); opacity: .2; }
-.right.go { animation: none; transform: perspective(700px) rotate(var(--tilt)) rotateY(88deg); opacity: .2; }
+/* Trycks in en kort stund innan sidan vänder */
+.wrap.go { animation: none; transform: rotate(var(--tilt)) scale(.95); transition-duration: .12s; }
 @keyframes sway {
   0%, 100% { transform: rotate(var(--tilt)); }
   50% { transform: rotate(calc(var(--tilt) * -0.4)); }

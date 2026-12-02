@@ -155,7 +155,7 @@ function forget() {
       </button>
       <!-- "Spela på en mobil" är gömd tills vidare (fokus på multiplayer). Visas bara om online saknas. -->
       <button v-if="SHOW_LOCAL || !online" id="btn-local" class="btn" @click="$emit('go', 'local')">{{ t('home.local') }}</button>
-      <!-- Vägskylten: vänster = Skapa rum, höger = Gå med. Profil och inställningar i de tomma hörnen. -->
+      <!-- Vägskylten: vänster = Skapa rum, höger = Gå med. Profil och inställningar vid stolpens fot. -->
       <SignPost :disabled="!online" @pick="(w) => $emit('go', w)">
         <button v-if="online" id="btn-profile" class="round foot-l" :class="{ in: !isGuest }" :aria-label="t('account.profile')" @click="$emit('go', 'profile')">
           <span v-if="avatar" class="me" aria-hidden="true">{{ avatar }}</span>
@@ -207,26 +207,24 @@ function forget() {
 .hero { display: flex; justify-content: center; }
 .brand { display: flex; justify-content: center; margin: 0; }
 .brand :deep(.word) { font-size: clamp(30px, 9.5vw, 40px); }
-/* Profil och inställningar vid stolpens fot */
+/* Profil och inställningar nere vid stolpens fot – bara ikoner, ingen ram (lyser gult när de är "på") */
 .round {
-  position: absolute; bottom: 0; width: 48px; height: 48px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
-  background: rgba(255, 255, 255, .05); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line);
+  position: absolute; bottom: 0; width: 48px; height: 48px; border: 0; padding: 0; background: transparent; cursor: pointer;
+  display: grid; place-items: center; color: var(--muted);
 }
-.foot-l { left: 6px; bottom: 6px; }
-/* inställningar i den tomma hörnan uppe till höger, profilen nere till vänster – skylten i mitten */
-.foot-r { right: 6px; top: 34px; bottom: auto; }
-/* Kortare skärmar: tidslinjen krymper lite så att allt får plats */
+.foot-l { left: 18%; }
+.foot-r { right: 18%; }
+.round svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.round.in { color: var(--gold); }
+.me { font-size: 28px; line-height: 1; }
+
+.middle { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
 /* Tidslinjen krymper efter hur mycket plats mitten får (små telefoner, installationsrutan) */
 .middle { container-type: size; }
 @container (max-height: 340px) { .middle-in { zoom: .85; } }
 @container (max-height: 290px) { .middle-in { zoom: .72; } }
 @container (max-height: 245px) { .middle-in { zoom: .58; } }
 @container (max-height: 195px) { .middle-in { zoom: .45; } }
-.round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.round.in { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
-.me { font-size: 24px; line-height: 1; }
-
-.middle { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
 .hint { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--muted); opacity: .8; transition: opacity .6s; }
 .hint.gone { opacity: 0; }
 

@@ -35,7 +35,22 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 })
 /** pågående spel att gå tillbaka till (från kortet på startsidan) */
 const resume = ref<Session | null>(null)
+/**
+ * Kubvändning mellan startsidan och rummen: Skapa rum är kubens vänstra sida, Gå med den högra.
+ * cube-l = kuben vrids så att vänstra sidan kommer fram, cube-r = högra.
+ */
+const cube = ref('none')
+const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+function cubeFor(from: View, to: View): string {
+  if (reduceMotion) return 'none'
+  if (from === 'home' && to === 'host') return 'cube-l'
+  if (from === 'home' && to === 'join') return 'cube-r'
+  if (from === 'host' && to === 'home') return 'cube-r'
+  if (from === 'join' && to === 'home') return 'cube-l'
+  return 'none'
+}
 function go(v: View, s: Session | null = null) {
+  cube.value = cubeFor(view.value, v)
   resume.value = s
   invite.value = null
   view.value = v
@@ -80,11 +95,15 @@ watch(
 </script>
 
 <template>
-  <Home v-if="view === 'home'" @go="go($event)" @resume="go($event.host ? 'host' : 'join', $event)" />
-  <LocalGame v-else-if="view === 'local'" @exit="go('home')" />
-  <Profile v-else-if="view === 'profile'" @exit="go('home')" />
-  <DailyGame v-else-if="view === 'daily'" @exit="go('home')" />
-  <OnlineGame v-else :key="view" :mode="view" :resume="resume" :invite="invite" @exit="go('home')" @profile="go('profile')" />
+  <Transition :name="cube">
+    <div :key="view" class="face">
+      <Home v-if="view === 'home'" @go="go($event)" @resume="go($event.host ? 'host' : 'join', $event)" />
+      <LocalGame v-else-if="view === 'local'" @exit="go('home')" />
+      <Profile v-else-if="view === 'profile'" @exit="go('home')" />
+      <DailyGame v-else-if="view === 'daily'" @exit="go('home')" />
+      <OnlineGame v-else :key="view" :mode="view" :resume="resume" :invite="invite" @exit="go('home')" @profile="go('profile')" />
+    </div>
+  </Transition>
 
   <div v-if="needRefresh && view !== 'home'" class="update" role="status">
     <span>{{ t('update.available') }}</span>
@@ -93,6 +112,25 @@ watch(
 </template>
 
 <style scoped>
+/* ---------- Kubvändningen ----------
+   Under vändningen ligger båda sidorna fast över hela skärmen (samma mått och marginaler som #app),
+   och varje sida vrids runt sin kant så att de ser ut som två sidor av samma kub. */
+.cube-l-enter-active, .cube-l-leave-active, .cube-r-enter-active, .cube-r-leave-active {
+  position: fixed; top: 0; bottom: 0; left: 0; right: 0; max-width: 520px; margin: 0 auto; overflow: hidden;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 70% at 50% 0%, #2a2253 0%, var(--bg) 60%), var(--bg); backface-visibility: hidden;
+  transition: transform .6s cubic-bezier(.65, 0, .35, 1), filter .6s cubic-bezier(.65, 0, .35, 1);
+}
+/* vänstra sidan kommer fram: den gamla sidan vrids bort åt höger */
+.cube-l-leave-to { transform-origin: 0 50%; transform: perspective(1400px) translateX(100%) rotateY(90deg); filter: brightness(.45); }
+.cube-l-enter-from { transform-origin: 100% 50%; transform: perspective(1400px) translateX(-100%) rotateY(-90deg); filter: brightness(.45); }
+.cube-l-enter-active { transform-origin: 100% 50%; }
+.cube-l-leave-active { transform-origin: 0 50%; }
+/* högra sidan kommer fram: den gamla sidan vrids bort åt vänster */
+.cube-r-leave-to { transform-origin: 100% 50%; transform: perspective(1400px) translateX(-100%) rotateY(-90deg); filter: brightness(.45); }
+.cube-r-enter-from { transform-origin: 0 50%; transform: perspective(1400px) translateX(100%) rotateY(90deg); filter: brightness(.45); }
+.cube-r-enter-active { transform-origin: 0 50%; }
+.cube-r-leave-active { transform-origin: 100% 50%; }
 .update {
   position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%);
   z-index: 20; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px);
